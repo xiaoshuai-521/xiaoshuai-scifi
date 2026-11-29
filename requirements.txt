@@ -1,0 +1,8 @@
+# 剪映草稿必须用 pyJianYingDraft 生成
+pyJianYingDraft>=0.3.1
+Pillow>=10
+# 推荐：提供 libx264 crf17；没有它时退回剪映自带 ffmpeg 的 mpeg4，画质会降一档
+imageio-ffmpeg>=0.4
+# 仅 scripts/matte_sample.py（抠像试片）需要
+numpy>=1.24
+opencv-python>=4.8

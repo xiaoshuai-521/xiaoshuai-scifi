@@ -1,0 +1,122 @@
+"""科幻日志 skill 的公共底座：色板、字体、逐帧编码、把图形烘进原片。
+
+页面与 HUD 都是 1080x1920 / 30fps 的整帧图，编码统一走 libx264 crf17；
+imageio_ffmpeg 缺失时退回剪映自带 ffmpeg 的 mpeg4（画质略降，但仍可用）。
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+W, H, FPS = 1080, 1920, 30
+
+COLORS = {
+    "bg": "#101B26",
+    "panel": "#172936",
+    "text": "#F2F5F3",
+    "sub": "#B5C3CA",
+    "teal": "#87DEC9",
+    "weak": "#49616C",
+    "card": "#F7F8F5",
+}
+
+FONT_DIR = Path(os.environ.get("XS_FONT_DIR") or "C:/Windows/Fonts")
+BOLD = str(FONT_DIR / "msyhbd.ttc")
+REG = str(FONT_DIR / "msyh.ttc")
+MONO = str(FONT_DIR / "consolab.ttf")
+
+
+def rgb(value: str, alpha: int = 255):
+    value = value.lstrip("#")
+    return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4)) + (alpha,)
+
+
+def font(path: str, size: int):
+    return ImageFont.truetype(path, size)
+
+
+def fade(t: float, start: float, dur: float = 0.25) -> float:
+    """smoothstep 渐入：t 在 [start, start+dur] 内从 0 到 1。"""
+    p = max(0.0, min(1.0, (t - start) / dur))
+    return p * p * (3 - 2 * p)
+
+
+def text(draw, xy, content, face, color, anchor="lm", spacing=10):
+    draw.multiline_text(xy, content, font=face, fill=color, anchor=anchor,
+                        align="left", spacing=spacing)
+
+
+def load_plan(path: Path) -> dict:
+    """读计划：容忍 PowerShell 写出的 UTF-8 BOM。"""
+    return json.loads(Path(path).read_text(encoding="utf-8-sig"))
+
+
+def editor_scripts() -> Path:
+    """xiaoshuai-editor 的 scripts 目录：XIAOSHUAI_EDITOR 覆盖，默认同级 skill。"""
+    override = os.environ.get("XIAOSHUAI_EDITOR")
+    if override:
+        return Path(override) / "scripts"
+    return Path(__file__).resolve().parents[2] / "xiaoshuai-editor" / "scripts"
+
+
+def ffmpeg_exe() -> tuple[str, list[str]]:
+    """返回 (ffmpeg 路径, 编码参数)。优先 imageio_ffmpeg + libx264。"""
+    try:
+        import imageio_ffmpeg
+    except ImportError:
+        import sys
+        sys.path.insert(0, str(editor_scripts()))
+        from common import find_ffmpeg
+        return find_ffmpeg(), ["-c:v", "mpeg4", "-q:v", "3"]
+    return imageio_ffmpeg.get_ffmpeg_exe(), [
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "17"]
+
+
+def render_video(path: Path, first: float, last: float, draw_frame):
+    """按绘帧函数渲染一段整帧视频（无音频）。"""
+    ffmpeg, codec = ffmpeg_exe()
+    count = round((last - first) * FPS)
+    proc = subprocess.Popen(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+         "-f", "rawvideo", "-pixel_format", "rgb24", "-video_size", f"{W}x{H}",
+         "-framerate", str(FPS), "-i", "-", *codec,
+         "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(path)],
+        stdin=subprocess.PIPE)
+    for index in range(count):
+        proc.stdin.write(draw_frame(first + index / FPS).tobytes())
+    proc.stdin.close()
+    if proc.wait():
+        raise SystemExit(f"编码失败 {path}")
+
+
+def bake(source: Path, out: Path, start: float, dur: float, painter):
+    """把图层烘进原片：解出 rgb24 帧，合成透明层后重新编码。"""
+    ffmpeg, codec = ffmpeg_exe()
+    count = round(dur * FPS)
+    decode = [ffmpeg, "-v", "error", "-nostdin", "-ss", str(start), "-i", str(source),
+              "-vf", f"fps={FPS},scale={W}:{H}", "-frames:v", str(count),
+              "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    encode = [ffmpeg, "-v", "error", "-nostdin", "-y", "-f", "rawvideo",
+              "-pixel_format", "rgb24", "-video_size", f"{W}x{H}", "-framerate", str(FPS),
+              "-i", "-", *codec, "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)]
+    with subprocess.Popen(decode, stdout=subprocess.PIPE) as reader, \
+            subprocess.Popen(encode, stdin=subprocess.PIPE) as writer:
+        for index in range(count):
+            raw = reader.stdout.read(W * H * 3)
+            if len(raw) != W * H * 3:
+                raise RuntimeError(f"原片帧读取不足：需求 {count} 帧，实际到第 {index} 帧")
+            base = Image.frombytes("RGB", (W, H), raw).convert("RGBA")
+            base.alpha_composite(painter(start + index / FPS))
+            writer.stdin.write(base.convert("RGB").tobytes())
+        writer.stdin.close()
+    if ffmpeg and not Path(out).exists():
+        raise SystemExit(f"烘片失败 {out}")
+
+
+def scrim(size=(W, H)):
+    layer = Image.new("RGBA", size, (0, 0, 0, 0))
+    return layer, ImageDraw.Draw(layer)

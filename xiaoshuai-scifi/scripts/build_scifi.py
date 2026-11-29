@@ -1,0 +1,249 @@
+"""一条命令把「科幻挑战日志」计划变成剪映草稿。
+
+用法：
+    python build_scifi.py plans/plan_xxx.json [--replace] [--draft-root D:\\path]
+
+流程：
+    1. 按 plan 的 scifi.pages 渲染资料页（1080x1920 整帧 MP4，前后各留 0.2s）；
+    2. 按 scifi.chapters 出章节角标 PNG，按 scifi.cta 出结尾条；
+    3. 按 scifi.bursts 把扫描 / 三卡旋转烘进原片（cutaway 片段）；
+    4. 合成 shots（圆窗资料页 + cutaway）与 overlays（角标 + CTA）写入
+       assets/resolved_plan.json；
+    5. 调 xiaoshuai-editor 的 build_draft 出草稿。
+
+计划里只需要写内容与时间点，脚本负责几何和叠层顺序。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+
+
+def _editor_scripts() -> Path:
+    """找 xiaoshuai-editor 的 scripts：XIAOSHUAI_EDITOR 覆盖，默认同级目录。"""
+    override = os.environ.get("XIAOSHUAI_EDITOR")
+    candidates = ([Path(override) / "scripts"] if override else []) + [
+        SKILL.parent / "xiaoshuai-editor" / "scripts",
+        Path(__file__).resolve().parents[1] / "xiaoshuai-editor" / "scripts",
+    ]
+    for path in candidates:
+        if (path / "build_draft.py").exists():
+            return path
+    raise SystemExit(
+        "找不到 xiaoshuai-editor 的 scripts 目录。把两个 skill 放在同一父目录，"
+        "或设置 XIAOSHUAI_EDITOR 指向 xiaoshuai-editor 目录。")
+
+
+EDITOR = _editor_scripts()
+for extra in (SKILL / "scripts", EDITOR):
+    if str(extra) not in sys.path:
+        sys.path.insert(0, str(extra))
+
+import scifi_common as common_scifi
+import scifi_hud as hud
+import scifi_pages as pages
+from scifi_common import FPS, load_plan, render_video
+
+PAD = 0.2
+DEFAULT_CIRCLE = {
+    "diameter": 280,
+    "x": 736,
+    "top": 1140,
+    "rim": ["#87DEC9", "#E9F3EE"],
+    "face_y": 0.135,
+}
+
+
+def render_pages(specs, assets: Path, source: Path):
+    out = {}
+    for spec in specs:
+        start, dur = float(spec["start"]), float(spec["dur"])
+        target = assets / f"page_{spec['id']}.mp4"
+        render_video(target, start - PAD, start + dur + PAD,
+                     lambda t, s=spec: pages.draw_page(s, t, assets))
+        preview_at = start + float(spec.get("preview_at", dur * 0.6))
+        pages.draw_page(spec, preview_at, assets).save(assets / f"preview_{spec['id']}.png")
+        out[spec["id"]] = target
+        print(f"page {spec['id']}: {start:.1f}–{start + dur:.1f}s -> {target.name}")
+    return out
+
+
+def render_overlays(episode, chapters, cta_spec, assets: Path):
+    for index, (second, label) in enumerate(chapters):
+        name = f"hud_{index:02}_{int(round(float(second) * 10)):03d}.png"
+        hud.badge(episode, label).save(assets / name)
+    cta_path = assets / "hud_cta.png"
+    if cta_spec:
+        hud.cta(cta_spec).save(cta_path)
+    print(f"badges {len(chapters)}" + (" + cta" if cta_spec else ""))
+    return cta_path if cta_spec else None
+
+
+def render_bursts(specs, assets: Path, source: Path, page_files):
+    out = {}
+    for spec in specs:
+        kind = spec["kind"]
+        name = f"burst_{spec.get('id', kind)}.mp4"
+        if kind == "scan":
+            painter = lambda t, s=spec: hud.scan_frame(t, s)
+        elif kind == "spin":
+            thumbs = [hud.page_thumb(assets / f"preview_{pid}.png", (200, 360))
+                      for pid in spec["thumbs"]]
+            painter = lambda t, s=spec, th=thumbs: hud.spin_frame(t, s, th)
+            pages.draw_page(next(p for p in PAGES_CACHE if p["id"] == spec["thumbs"][0]),
+                            spec["start"] + 1.4, assets).save(assets / "preview_spin.png")
+        else:
+            raise SystemExit(f"未知 burst 类型：{kind}")
+        target = hud.bake_burst(name, spec, source, assets, painter)
+        out[spec.get("id", kind)] = target
+        print(f"burst {kind}: {spec['start']:.1f}–{spec['start'] + spec['dur']:.1f}s -> {name}")
+    return out
+
+
+def resolve(plan, specs, page_files, burst_files, chapters, cta_path, cta_spec, assets: Path):
+    circle = {**DEFAULT_CIRCLE, **(plan.get("scifi", {}).get("circle") or {})}
+    shots = list(plan.get("shots") or [])
+    for spec in specs:
+        shots.append({
+            "mode": "pip",
+            "pip_shape": "circle",
+            "start": float(spec["start"]),
+            "dur": float(spec["dur"]),
+            "src": str(page_files[spec["id"]]),
+            "src_start": PAD,
+            "circle_diameter": circle["diameter"],
+            "circle_x": circle["x"],
+            "circle_top": circle["top"],
+            "circle_rim": circle["rim"],
+            "face_y": circle["face_y"],
+            "line": spec.get("line") or spec.get("title") or "资料页",
+            "reason": spec.get("reason") or "科幻资料页（scifi）",
+        })
+    for spec in plan.get("scifi", {}).get("bursts") or []:
+        key = spec.get("id", spec["kind"])
+        shots.append({
+            "mode": "cutaway",
+            "start": float(spec["start"]),
+            "dur": float(spec["dur"]),
+            "src": str(burst_files[key]),
+            "src_start": PAD,
+            "line": spec.get("line") or spec["kind"],
+            "reason": spec.get("reason") or "自制图形片段（scifi）",
+        })
+    shots.sort(key=lambda s: float(s["start"]))
+
+    spans = [(float(s["start"]), float(s["start"]) + float(s["dur"])) for s in shots]
+    overlays = list(plan.get("overlays") or [])
+    cta_start = float(cta_spec["start"]) if cta_spec else float("inf")
+    for index, (second, _label) in enumerate(chapters):
+        start = float(second)
+        if any(s <= start < e for s, e in spans):
+            continue
+        nxt = float(chapters[index + 1][0]) if index + 1 < len(chapters) else float("inf")
+        blockers = [s for s, _e in spans if s > start]
+        if cta_start > start:
+            blockers.append(cta_start)
+        end = min(start + 2.0, nxt, min(blockers) if blockers else float("inf"))
+        dur = round(end - start - 0.05, 2)
+        if dur < 0.2:
+            continue
+        overlays.append({
+            "src": str(assets / f"hud_{index:02}_{int(round(start * 10)):03d}.png"),
+            "start": round(start, 2),
+            "dur": dur,
+        })
+    if cta_spec and cta_path:
+        overlays.append({"src": str(cta_path),
+                         "start": float(cta_spec["start"]),
+                         "dur": float(cta_spec["dur"])})
+
+    resolved = dict(plan)
+    resolved["video"] = str((plan["_dir"] / plan["video"]).resolve())
+    resolved["shots"] = shots
+    resolved["overlays"] = overlays
+    resolved.pop("_dir", None)
+    return resolved
+
+
+PAGES_CACHE: list[dict] = []
+
+
+def resolve_page_images(specs, plan_dir: Path, assets: Path):
+    """截图路径：绝对路径原样用；相对路径先按 plan 目录找，再按 assets 目录找。"""
+    for spec in specs:
+        for key in ("image", "shot", "source"):
+            value = spec.get(key)
+            if not value or Path(value).is_absolute():
+                continue
+            for base in (plan_dir, assets):
+                candidate = (base / value).resolve()
+                if candidate.exists():
+                    spec[key] = str(candidate)
+                    break
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("plan", type=Path)
+    parser.add_argument("--replace", action="store_true", help="同名草稿先删再建")
+    parser.add_argument("--draft-root", help="覆盖 XS_DRAFT_ROOT")
+    parser.add_argument("--skip-render", action="store_true", help="复用已有页面与片段")
+    args = parser.parse_args()
+
+    plan_path = args.plan.resolve()
+    plan = load_plan(plan_path)
+    scifi = plan.get("scifi") or {}
+    if not scifi.get("chapters"):
+        raise SystemExit("计划缺少 scifi.chapters（[起始秒, 角标文字] 列表）")
+
+    plan["_dir"] = plan_path.parent
+    assets = (plan_path.parent / scifi.get("assets", "assets")).resolve()
+    assets.mkdir(parents=True, exist_ok=True)
+    source = (plan_path.parent / plan["video"]).resolve()
+
+    specs = scifi.get("pages") or []
+    PAGES_CACHE.extend(specs)
+    resolve_page_images(specs, plan_path.parent, assets)
+
+    if args.skip_render:
+        page_files = {s["id"]: assets / f"page_{s['id']}.mp4" for s in specs}
+        burst_files = {b.get("id", b["kind"]): assets / f"burst_{b.get('id', b['kind'])}.mp4"
+                       for b in scifi.get("bursts") or []}
+        cta_path = assets / "hud_cta.png" if scifi.get("cta") else None
+        for path in [*page_files.values(), *burst_files.values()]:
+            if not path.exists():
+                raise SystemExit(f"缺素材：{path}")
+    else:
+        page_files = render_pages(specs, assets, source)
+        cta_path = render_overlays(scifi.get("episode") or {}, scifi["chapters"],
+                                   scifi.get("cta"), assets)
+        burst_files = render_bursts(scifi.get("bursts") or [], assets, source, page_files)
+
+    resolved = resolve(plan, specs, page_files, burst_files, scifi["chapters"],
+                       cta_path, scifi.get("cta"), assets)
+    target = assets / "resolved_plan.json"
+    target.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    import common as editor_common
+    import build_draft
+    if args.draft_root:
+        editor_common.DRAFT_ROOT = args.draft_root
+    name = resolved.get("name")
+    draft_dir = Path(editor_common.DRAFT_ROOT) / name
+    if args.replace and draft_dir.exists():
+        import shutil
+        shutil.rmtree(draft_dir)
+        print(f"已删除旧草稿 {draft_dir.name}")
+
+    print(f"页面 {len(specs)} / 角标 {len(scifi['chapters'])} / 片段 {len(burst_files)} / "
+          f"shots {len(resolved['shots'])} / overlays {len(resolved['overlays'])}")
+    build_draft.main(target)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

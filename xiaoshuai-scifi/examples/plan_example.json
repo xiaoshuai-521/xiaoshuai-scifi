@@ -1,0 +1,114 @@
+{
+  "name": "challenge_log_demo",
+  "video": "assets/clip.mp4",
+  "caption_top": 1.0,
+  "caption_style": {
+    "size": 56,
+    "y": 1600,
+    "box": false,
+    "spacing": 10
+  },
+  "shot_wipe": {
+    "frames": 6,
+    "subtitle_y": 1490
+  },
+  "shot_captions": [
+    [2.0, 4.5, "一年之后，我想要 10 万元"],
+    [15.0, 16.5, "这是公开研究的结论"],
+    [23.0, 24.5, "从今天开始"],
+    [24.5, 26.5, "每天更新一次"],
+    [28.0, 30.5, "记录学习过程\n和赚钱尝试"]
+  ],
+  "scifi": {
+    "episode": {"label": "挑战日志", "day": "DAY 01", "ep": "EP.01"},
+    "assets": "assets",
+    "chapters": [
+      [0.0, "起点"],
+      [4.5, "目标"],
+      [6.5, "为什么"],
+      [9.0, "现状"],
+      [11.5, "想法"],
+      [13.5, "担心"],
+      [17.0, "决定"],
+      [19.0, "赌一把"],
+      [21.0, "挑战开始"],
+      [31.0, "回顾"],
+      [33.6, "计划"],
+      [35.5, "一起学"],
+      [37.5, "点关注"],
+      [39.5, "收尾"]
+    ],
+    "pages": [
+      {
+        "kind": "target",
+        "id": "target",
+        "start": 1.5,
+        "dur": 3.0,
+        "kicker": "个人挑战目标",
+        "small": "一年之后",
+        "big": "10 万元",
+        "day": "DAY 01",
+        "axis": ["今天", "一年后"],
+        "foot": ["EP.01 · 第 1 条挑战日志", "从 0 开始 · 365 天"],
+        "line": "一年之后，我想要 10 万元",
+        "reason": "目标刻度页：先给出时间刻度，再落定金额"
+      },
+      {
+        "kind": "research",
+        "id": "research",
+        "start": 15.0,
+        "dur": 2.0,
+        "kicker": "公开研究背景",
+        "title": "AI 会怎样改变工作？",
+        "image": "assets/research.png",
+        "crop": [0, 330, 1080, 946],
+        "caption": "ILO 工作论文 140 · 2025.05.20",
+        "scope": ["研究范围", "哪些工作任务", "会受生成式 AI 影响"],
+        "line": "这是公开研究的结论",
+        "reason": "引用可核实的公开研究，只讲研究范围，不替个人下结论"
+      },
+      {
+        "kind": "log",
+        "id": "log",
+        "start": 23.0,
+        "dur": 8.0,
+        "kicker": "挑战日志",
+        "title": "从今天开始",
+        "image": "assets/course.png",
+        "crop": [0, 190, 1080, 413],
+        "card_caption": "公开学习资源示例 · Google for Developers",
+        "rows": [
+          {"at": 3.0, "label": "更新频率", "value": "每天"},
+          {"at": 5.0, "label": "记录内容", "value": "学习过程 / 赚钱尝试"}
+        ],
+        "scale": {"at": 6.4, "text": "日更刻度", "right": "365 天后"},
+        "line": "从今天开始，每天更新",
+        "reason": "学习日志页：资源、频率、内容逐条显现"
+      }
+    ],
+    "bursts": [
+      {
+        "kind": "scan",
+        "id": "scan",
+        "start": 9.6,
+        "dur": 1.8,
+        "readout": ["1080×1920 · 30 FPS", "SIGNAL OK"]
+      },
+      {
+        "kind": "spin",
+        "id": "spin",
+        "start": 31.6,
+        "dur": 2.0,
+        "header": "CHALLENGE LOG · 01—03",
+        "labels": ["目标", "依据", "计划"],
+        "thumbs": ["target", "research", "log"]
+      }
+    ],
+    "cta": {
+      "start": 41.0,
+      "dur": 4.0,
+      "left": ["点赞", "点一下就好"],
+      "right": ["关注", "每天更新 · 挑战 365 天"]
+    }
+  }
+}
