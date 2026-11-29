@@ -87,7 +87,10 @@ def render_video(path: Path, first: float, last: float, draw_frame):
          "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(path)],
         stdin=subprocess.PIPE)
     for index in range(count):
-        proc.stdin.write(draw_frame(first + index / FPS).tobytes())
+        frame = draw_frame(first + index / FPS)
+        if frame.size != (W, H):
+            raise SystemExit(f"单帧尺寸 {frame.size} 与画布 {W}×{H} 不一致")
+        proc.stdin.write(frame.convert("RGB").tobytes())
     proc.stdin.close()
     if proc.wait():
         raise SystemExit(f"编码失败 {path}")

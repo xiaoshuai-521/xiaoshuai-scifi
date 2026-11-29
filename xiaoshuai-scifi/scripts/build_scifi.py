@@ -61,13 +61,22 @@ DEFAULT_CIRCLE = {
 
 def render_pages(specs, assets: Path, source: Path):
     out = {}
+    import scifi_screens
     for spec in specs:
         start, dur = float(spec["start"]), float(spec["dur"])
         target = assets / f"page_{spec['id']}.mp4"
+        state = scifi_screens.prepare_compare(spec, assets) if spec.get("kind") == "compare" else None
         render_video(target, start - PAD, start + dur + PAD,
-                     lambda t, s=spec: pages.draw_page(s, t, assets))
+                     lambda t, s=spec, st=state: pages.draw_page(s, t, assets, st))
         preview_at = start + float(spec.get("preview_at", dur * 0.6))
-        pages.draw_page(spec, preview_at, assets).save(assets / f"preview_{spec['id']}.png")
+        if state:
+            for reader in state:
+                reader.close()
+            state = scifi_screens.prepare_compare(spec, assets)
+        pages.draw_page(spec, preview_at, assets, state).save(assets / f"preview_{spec['id']}.png")
+        if state:
+            for reader in state:
+                reader.close()
         out[spec["id"]] = target
         print(f"page {spec['id']}: {start:.1f}–{start + dur:.1f}s -> {target.name}")
     return out
@@ -109,6 +118,7 @@ def resolve(plan, specs, page_files, burst_files, chapters, cta_path, cta_spec, 
     circle = {**DEFAULT_CIRCLE, **(plan.get("scifi", {}).get("circle") or {})}
     shots = list(plan.get("shots") or [])
     for spec in specs:
+        own = {**circle, **(spec.get("circle") or {})}
         shots.append({
             "mode": "pip",
             "pip_shape": "circle",
@@ -116,11 +126,11 @@ def resolve(plan, specs, page_files, burst_files, chapters, cta_path, cta_spec, 
             "dur": float(spec["dur"]),
             "src": str(page_files[spec["id"]]),
             "src_start": PAD,
-            "circle_diameter": circle["diameter"],
-            "circle_x": circle["x"],
-            "circle_top": circle["top"],
-            "circle_rim": circle["rim"],
-            "face_y": circle["face_y"],
+            "circle_diameter": own["diameter"],
+            "circle_x": own["x"],
+            "circle_top": own["top"],
+            "circle_rim": own["rim"],
+            "face_y": own.get("face_y", circle["face_y"]),
             "line": spec.get("line") or spec.get("title") or "资料页",
             "reason": spec.get("reason") or "科幻资料页（scifi）",
         })

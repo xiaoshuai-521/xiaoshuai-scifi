@@ -216,8 +216,14 @@ def draw_log(spec: dict, t: float, assets: Path) -> Image.Image:
 RENDERERS = {"target": draw_target, "research": draw_research, "log": draw_log}
 
 
-def draw_page(spec: dict, t: float, assets: Path) -> Image.Image:
+def draw_page(spec: dict, t: float, assets: Path, state=None) -> Image.Image:
     kind = spec.get("kind", "target")
     if kind == "target":
         return draw_target(spec, t)
+    if kind == "compare":
+        import scifi_screens
+        return scifi_screens.draw_compare(spec, t, assets, state)
+    if kind == "screen":
+        import scifi_screens
+        return scifi_screens.draw_screen(spec, t, assets)
     return RENDERERS[kind](spec, t, assets)

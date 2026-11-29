@@ -122,6 +122,9 @@ def transition_windows(plan, spans, total_frames):
     edges = sorted({edge for span in spans for edge in span})
     windows = {}
     for cut in edges:
+        if cut <= 0 or cut >= total_frames:
+            # 片头/片尾没有可交接的另一路画面，柔擦只发生在内部切点
+            continue
         start = cut - frames // 2
         end = start + frames
         if start < 0 or end > total_frames or (windows and start < next(reversed(windows.values()))[1]):

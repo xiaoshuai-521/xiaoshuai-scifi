@@ -56,7 +56,7 @@ python xiaoshuai-scifi\scripts\build_scifi.py plans\plan_xxx.json --draft-root D
 | --- | --- |
 | `episode` | `{label, day, ep}`，如「挑战日志 / DAY 01 / EP.01」 |
 | `chapters` | `[[秒, 标签], ...]`，角标出现点与章节词；每 2 秒左右一个 |
-| `pages` | 资料页数组，`kind` 取 `target` / `research` / `log` |
+| `pages` | 资料页数组，`kind` 取 `target` / `research` / `log` / `screen` / `compare` |
 | `bursts` | 自制片段数组，`kind` 取 `scan` / `spin` |
 | `cta` | `{start, dur, left:[标题,副标题], right:[标题,副标题]}` |
 | `circle` | 覆盖圆窗几何：`diameter / x / top / rim / face_y` |
@@ -71,6 +71,14 @@ python xiaoshuai-scifi\scripts\build_scifi.py plans\plan_xxx.json --draft-root D
 - `log`：`title`、`image`、`crop`、`card_caption`、`rows:[{at,label,value}]`、
   `rows_y`（行起始 y，默认 740；没有卡片图时用 560 更紧凑）、`scale:{at,text|label,right}`、
   可选 `card_at` / `box` / `inset`。
+- `screen`：通用白卡页，`title` + 卡片 + `caption` + `note`；卡片内容三选一——`image`+`crop`
+  放截图，`rows:[{label,value,accent}]` 放列表，`code:[{t,style}]` 放命令行/输出（`style` 取
+  `cmd` / `out` / `dim` / `ok`）。卡片高度按内容自适应，`card_h` 可强制；`rows_y` 同样可用。
+- `compare`：剪前剪后双面板，`before` / `after` 各给 `{path, start}`（`start` 是素材内时间），
+  可选 `title`、`labels:[左,右]`、`panel_y`、`title_y`、`note`。两个时间点要避开柔擦过渡，
+  否则面板会出现暗带。
+
+每个页面还可以带 `circle:{diameter,x,top,rim,face_y}` 覆盖全局圆窗（同一期里换构图时用）。
 
 `bursts[]`：`scan` 用 `readout:[两行读数]`（只能拉丁字符，MONO 字体没有中文字形；读数与
 SCAN% 都带深色底板，压在亮背景或光带上也读得清）；`spin` 用 `header`、`labels`、`thumbs`
