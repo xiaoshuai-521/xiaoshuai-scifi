@@ -110,10 +110,12 @@ def transition_windows(plan, spans, total_frames):
     if spec is None:
         return {}
     frames, subtitle_y = spec["frames"], spec["subtitle_y"]
-    if type(frames) is not int or not 5 <= frames <= 8:
-        raise ValueError("shot_wipe.frames 应为 5 到 8 的整数")
+    if type(frames) is not int or not 5 <= frames <= 14:
+        raise ValueError("shot_wipe.frames 应为 5 到 14 的整数")
     if type(subtitle_y) is not int or not 96 <= subtitle_y <= HEIGHT or subtitle_y % 2:
         raise ValueError("shot_wipe.subtitle_y 应为 96 到 1920 的偶数")
+    if spec.get("mode", "wipe") not in {"wipe", "fade"}:
+        raise ValueError("shot_wipe.mode 只能是 wipe 或 fade")
     if "shot_captions" not in plan or plan.get("beats") or any(
         s["mode"] == "pip" and s.get("pip_shape", "square") != "circle"
         for s in plan["shots"]
@@ -121,19 +123,22 @@ def transition_windows(plan, spans, total_frames):
         raise ValueError("柔擦需使用 shot_captions、无主轨运镜以及预合成的展示镜头")
     edges = sorted({edge for span in spans for edge in span})
     windows = {}
-    for cut in edges:
+    for index, cut in enumerate(edges):
         if cut <= 0 or cut >= total_frames:
             # 片头/片尾没有可交接的另一路画面，柔擦只发生在内部切点
             continue
-        start = cut - frames // 2
-        end = start + frames
-        if start < 0 or end > total_frames or (windows and start < next(reversed(windows.values()))[1]):
-            raise ValueError("柔擦窗口超出原片或相互重叠")
-        windows[cut] = (start, end)
+        # 相邻切点很近（页面之间只留 0.2s 空隙）时按可用空间收窄窗口，
+        # 免得两个柔擦片段在同一条轨道上重叠。
+        previous = edges[index - 1] if index else 0
+        following = edges[index + 1] if index + 1 < len(edges) else total_frames
+        half = min(frames // 2, (cut - previous) // 2, (following - cut) // 2)
+        if half < 2:
+            continue
+        windows[cut] = (cut - half, cut + half)
     return windows
 
 
-def add_wipes(script, assets, main, rendered, windows, subtitle_y):
+def add_wipes(script, assets, main, rendered, windows, subtitle_y, mode="wipe"):
     for cut, (start, end) in windows.items():
         outgoing = next(((path, origin) for lo, hi, path, origin in rendered if lo < cut <= hi),
                         (main.path, 0))
@@ -144,11 +149,15 @@ def add_wipes(script, assets, main, rendered, windows, subtitle_y):
             inputs += ["-ss", str((start - origin) / FPS), "-i", str(path)]
         # Move the feather across the frame. Fade it out vertically above the
         # subtitle area, where exactly one of the two sources owns each frame.
-        position = f"(round(T*{FPS})*({WIDTH}+72*SW)/{end-start-1}-36*SW)"
-        wipe = f"clip(({position}-X+36*SW)/(72*SW),0,1)"
         feather = f"clip(({subtitle_y}*SH-Y)/(96*SH),0,1)"
         switch = f"gte(round(T*{FPS}),{cut-start})"
-        weight = f"({wipe}*{feather}+{switch}*(1-{feather}))"
+        if mode == "fade":
+            # 整帧时域交叉溶解：整幅画面一起淡进淡出，边缘不扫过画面，观感最稳。
+            weight = f"(clip(round(T*{FPS})/{max(1, end-start-1)},0,1)*{feather}+{switch}*(1-{feather}))"
+        else:
+            position = f"(round(T*{FPS})*({WIDTH}+72*SW)/{end-start-1}-36*SW)"
+            wipe = f"clip(({position}-X+36*SW)/(72*SW),0,1)"
+            weight = f"({wipe}*{feather}+{switch}*(1-{feather}))"
         # gbrp keeps every plane the same width, so the X in the expression
         # lands on the same column for luma and chroma alike; yuv420p blends
         # chroma at half width, which smears colour across the wipe edge.
@@ -282,4 +291,5 @@ def add_shots(script, plan, plan_dir, assets, main):
             script.add_segment(silent_segment(portrait, start, end, main.duration, settings=settings), "口播小窗")
         print(f"{start/FPS:g}–{end/FPS:g}s {shot['line']} · {shot['reason']}")
     if windows:
-        add_wipes(script, assets, main, rendered, windows, plan["shot_wipe"]["subtitle_y"])
+        add_wipes(script, assets, main, rendered, windows, plan["shot_wipe"]["subtitle_y"],
+                  plan["shot_wipe"].get("mode", "wipe"))

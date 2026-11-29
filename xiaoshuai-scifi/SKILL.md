@@ -74,9 +74,13 @@ python xiaoshuai-scifi\scripts\build_scifi.py plans\plan_xxx.json --draft-root D
 - `screen`：通用白卡页，`title` + 卡片 + `caption` + `note`；卡片内容三选一——`image`+`crop`
   放截图，`rows:[{label,value,accent}]` 放列表，`code:[{t,style}]` 放命令行/输出（`style` 取
   `cmd` / `out` / `dim` / `ok`）。卡片高度按内容自适应，`card_h` 可强制；`rows_y` 同样可用。
-- `compare`：剪前剪后双面板，`before` / `after` 各给 `{path, start}`（`start` 是素材内时间），
-  可选 `title`、`labels:[左,右]`、`panel_y`、`title_y`、`note`。两个时间点要避开柔擦过渡，
-  否则面板会出现暗带。
+- `compare`：剪前剪后双面板，`before` / `after` 各给 `{src, start, crop?}`（`start` 是素材内
+  时间；`crop:[x,y,w,h]` 用来先裁掉原片底部的烧录字幕，否则面板里的小字幕会和页面下方的
+  重绘字幕重复），可选 `title`、`labels:[左,右]`、`panel_y`、`title_y`、`note`。两个时间点
+  要避开柔擦过渡，否则面板会出现暗带。
+
+柔擦：`shot_wipe` 的 `mode` 取 `wipe`（默认，横向柔边扫过）或 `fade`（整帧交叉溶解，
+切点密、画面元素多时更稳、不晕）；`frames` 取 5–14，`fade` 建议 10。
 
 每个页面还可以带 `circle:{diameter,x,top,rim,face_y}` 覆盖全局圆窗（同一期里换构图时用）。
 

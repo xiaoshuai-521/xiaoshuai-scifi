@@ -30,12 +30,16 @@ MARGIN = 64
 class VideoFrames:
     """顺序读一段视频的 30fps 帧，供 compare 页面逐帧取用。"""
 
-    def __init__(self, path: Path, start: float, size: tuple[int, int]):
+    def __init__(self, path: Path, start: float, size: tuple[int, int], crop=None):
         self.size = size
         exe, _codec = ffmpeg_exe()
+        source = ""
+        if crop:
+            x, y, w, h = crop
+            source = f"crop={w}:{h}:{x}:{y},"
         cmd = [
             exe, "-v", "error", "-nostdin", "-ss", f"{max(0.0, start):.3f}", "-i", str(path),
-            "-vf", f"scale={size[0]}:{size[1]}:force_original_aspect_ratio=increase,"
+            "-vf", f"{source}scale={size[0]}:{size[1]}:force_original_aspect_ratio=increase,"
                    f"crop={size[0]}:{size[1]},fps={FPS}",
             "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
         ]
@@ -183,8 +187,10 @@ def prepare_compare(spec: dict, assets: Path):
     before = spec["before"]
     after = spec["after"]
     readers = [
-        VideoFrames(Path(before["src"]).resolve(), float(before["start"]) - lead, panels),
-        VideoFrames(Path(after["src"]).resolve(), float(after["start"]) - lead, panels),
+        VideoFrames(Path(before["src"]).resolve(), float(before["start"]) - lead, panels,
+                    before.get("crop")),
+        VideoFrames(Path(after["src"]).resolve(), float(after["start"]) - lead, panels,
+                    after.get("crop")),
     ]
     return readers
 

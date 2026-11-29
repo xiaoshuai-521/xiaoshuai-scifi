@@ -17,29 +17,11 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parents[1]
-
-
-def _editor_scripts() -> Path:
-    """找 xiaoshuai-editor 的 scripts：XIAOSHUAI_EDITOR 覆盖，默认同级目录。"""
-    override = os.environ.get("XIAOSHUAI_EDITOR")
-    candidates = ([Path(override) / "scripts"] if override else []) + [
-        SKILL.parent / "xiaoshuai-editor" / "scripts",
-        Path(__file__).resolve().parents[1] / "xiaoshuai-editor" / "scripts",
-    ]
-    for path in candidates:
-        if (path / "build_draft.py").exists():
-            return path
-    raise SystemExit(
-        "找不到 xiaoshuai-editor 的 scripts 目录。把两个 skill 放在同一父目录，"
-        "或设置 XIAOSHUAI_EDITOR 指向 xiaoshuai-editor 目录。")
-
-
-EDITOR = _editor_scripts()
+EDITOR = SKILL.parent / "xiaoshuai-editor" / "scripts"
 for extra in (SKILL / "scripts", EDITOR):
     if str(extra) not in sys.path:
         sys.path.insert(0, str(extra))
@@ -154,6 +136,8 @@ def resolve(plan, specs, page_files, burst_files, chapters, cta_path, cta_spec, 
         start = float(second)
         if any(s <= start < e for s, e in spans):
             continue
+        if start >= cta_start:
+            continue
         nxt = float(chapters[index + 1][0]) if index + 1 < len(chapters) else float("inf")
         blockers = [s for s, _e in spans if s > start]
         if cta_start > start:
@@ -247,8 +231,19 @@ def main():
     draft_dir = Path(editor_common.DRAFT_ROOT) / name
     if args.replace and draft_dir.exists():
         import shutil
-        shutil.rmtree(draft_dir)
-        print(f"已删除旧草稿 {draft_dir.name}")
+        try:
+            shutil.rmtree(draft_dir)
+            print(f"已删除旧草稿 {draft_dir.name}")
+        except PermissionError:
+            # 剪映正开着这份草稿时会锁住 .agent 里的数据库，换个名字另存一版
+            for index in range(2, 100):
+                candidate = f"{name}_v{index}"
+                if not (Path(editor_common.DRAFT_ROOT) / candidate).exists():
+                    name = candidate
+                    break
+            resolved["name"] = name
+            target.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
+            print(f"旧草稿被剪映占用，改出 {name}（关掉剪映后可删旧版）")
 
     print(f"页面 {len(specs)} / 角标 {len(scifi['chapters'])} / 片段 {len(burst_files)} / "
           f"shots {len(resolved['shots'])} / overlays {len(resolved['overlays'])}")
