@@ -192,7 +192,7 @@ def draw_log(spec: dict, t: float, assets: Path) -> Image.Image:
         if not p:
             continue
         a = int(255 * p)
-        y = 740 + 100 * index
+        y = int(spec.get("rows_y", 740)) + 100 * index
         draw.rectangle((64, y + 8, 67, y + 40), fill=rgb(TEAL, a))
         text(draw, (88, y + 24), label, font(REG, 40), rgb(SUB, a))
         text(draw, (330, y + 24), value, font(BOLD, 46), rgb(TEXT, a))

@@ -84,9 +84,12 @@ def scan_frame(t: float, spec: dict) -> Image.Image:
     band = band.resize((W, 121), Image.Resampling.BILINEAR)
     layer.alpha_composite(band, (0, y - 60))
     draw.line((0, y, W, y), fill=rgb(TEAL, 230), width=2)
+    draw.rounded_rectangle((48, y - 120, 248, y - 72), radius=12, fill=(6, 12, 16, 150))
     draw.text((64, y - 96), f"SCAN {int(p * 100):03d}%", font=font(MONO, 28),
               fill=rgb(TEAL), anchor="lm")
     readout = spec.get("readout") or ["1080×1920 · 30 FPS", "SIGNAL OK"]
+    plate = (46, 402, 46 + 16 * max(len(line) for line in readout) + 32, 506)
+    draw.rounded_rectangle(plate, radius=14, fill=(6, 12, 16, 150))
     draw.text((64, 430), readout[0], font=font(MONO, 26), fill=rgb(SUB, 210), anchor="lm")
     if len(readout) > 1:
         draw.text((64, 474), readout[1], font=font(MONO, 26), fill=rgb(TEAL, 235), anchor="lm")

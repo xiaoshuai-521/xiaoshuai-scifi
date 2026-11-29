@@ -69,9 +69,11 @@ python xiaoshuai-scifi\scripts\build_scifi.py plans\plan_xxx.json --draft-root D
 - `research`：`title`、`image`（别名 `shot` / `source`）、`crop`、`caption`（来源行）、
   `scope:[小标题, 行1, 行2]`、可选 `box` / `inset` / `title_y`。
 - `log`：`title`、`image`、`crop`、`card_caption`、`rows:[{at,label,value}]`、
-  `scale:{at,text|label,right}`、可选 `card_at` / `box` / `inset`。
+  `rows_y`（行起始 y，默认 740；没有卡片图时用 560 更紧凑）、`scale:{at,text|label,right}`、
+  可选 `card_at` / `box` / `inset`。
 
-`bursts[]`：`scan` 用 `readout:[两行读数]`；`spin` 用 `header`、`labels`、`thumbs`
+`bursts[]`：`scan` 用 `readout:[两行读数]`（只能拉丁字符，MONO 字体没有中文字形；读数与
+SCAN% 都带深色底板，压在亮背景或光带上也读得清）；`spin` 用 `header`、`labels`、`thumbs`
 （缩略图取对应 page 的 `preview_<id>.png`，所以 spin 要排在页面之后渲染——脚本已按顺序处理）。
 
 ## 版式常量
