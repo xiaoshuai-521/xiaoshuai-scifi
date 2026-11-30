@@ -31,6 +31,19 @@ def _image(spec: dict, assets: Path) -> Image.Image:
     return image
 
 
+def _flat_card(image: Image.Image, size, radius: int = 18) -> Image.Image:
+    """无外扩阴影的紧凑卡：图鉴页一格一格紧挨着排，不能被 22px 软影撑出重叠。"""
+    width, height = int(size[0]), int(size[1])
+    inner = image.resize((width - 6, height - 6), Image.Resampling.LANCZOS)
+    card = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    mask = Image.new("L", (width - 6, height - 6), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, width - 7, height - 7), radius=radius - 4, fill=255)
+    card.paste(inner, (3, 3), mask)
+    ImageDraw.Draw(card).rounded_rectangle((0, 0, width - 1, height - 1), radius=radius,
+                                           outline=rgb("#E7EFE9", 235), width=3)
+    return card
+
+
 def draw_lines(spec: dict, t: float, assets: Path) -> Image.Image:
     """整帧大字页：不铺白卡，只有一句结论 + 两三条支撑，用来换掉模板页。"""
     layer, draw = scrim()
@@ -88,12 +101,12 @@ def draw_calendar(spec: dict, t: float, assets: Path) -> Image.Image:
         on = index < lit
         just = on and index == filled
         draw.rounded_rectangle((x, y, x + cell, y + cell), radius=16,
-                               fill=rgb(TEAL, 240) if on else rgb("#182A36", 235),
-                               outline=rgb(TEAL if just else WEAK, 255 if on else 120),
-                               width=3 if just else 1)
+                               fill=rgb(TEAL, 245) if just else rgb("#13242F", 240),
+                               outline=rgb(TEAL if on else WEAK, 255 if just else 150),
+                               width=3 if just else 2)
         draw.text((x + cell // 2, y + cell // 2 - 2), f"{index + 1:02d}",
                   font=font(MONO, int(cell * 0.32)),
-                  fill=rgb("#08131A") if on else rgb(WEAK), anchor="mm")
+                  fill=rgb("#08131A") if just else (rgb(TEAL) if on else rgb(WEAK)), anchor="mm")
 
     bottom = y0 + rows * (cell + gap) + 6
     draw.text((x0, bottom), spec.get("left", "已更新 13 条"), font=font(BOLD, 34),
@@ -141,7 +154,7 @@ def draw_proof(spec: dict, t: float, assets: Path) -> Image.Image:
 
 
 def draw_route(spec: dict, t: float, assets: Path) -> Image.Image:
-    """三步接力：横向三站常驻，每说一个动词点亮一站。"""
+    """三步接力：横向三站常驻，每说一个动词点亮一站，站上可挂真实缩略图。"""
     layer, draw = scrim()
     rel = t - float(spec["start"])
     if spec.get("kicker"):
@@ -150,24 +163,77 @@ def draw_route(spec: dict, t: float, assets: Path) -> Image.Image:
                    y=int(spec.get("title_y", 250)))
 
     stops = spec.get("stops") or []
-    line_y = int(spec.get("line_y", 760))
-    left, right = int(spec.get("x0", 150)), int(spec.get("x1", W - 150))
+    line_y = int(spec.get("line_y", 800))
+    left, right = int(spec.get("x0", 160)), int(spec.get("x1", W - 160))
     step = (right - left) // max(1, len(stops) - 1)
-    draw.line((left, line_y, right, line_y), fill=rgb(WEAK, 150), width=3)
+    thumb_w = int(spec.get("thumb_w", 176))
+    thumb_h = int(spec.get("thumb_h", 313))
+    draw.line((left, line_y, right, line_y), fill=rgb(WEAK, 170), width=4)
     for index, stop in enumerate(stops):
         x = left + index * step
         on = rel >= float(stop.get("at", index * 1.1))
-        draw.ellipse((x - 26, line_y - 26, x + 26, line_y + 26), fill=rgb(TEAL if on else "#182A36"),
-                     outline=rgb(TEAL if on else WEAK, 230), width=3)
-        draw.text((x, line_y - 1), f"{index + 1}", font=font(BOLD, 30),
+        thumb = stop.get("thumb")
+        if thumb:
+            path = Path(thumb) if Path(thumb).is_absolute() else assets / thumb
+            image = Image.open(path).convert("RGB")
+            card = screens.white_card(image, (thumb_w, thumb_h), radius=18)
+            card.putalpha(card.getchannel("A").point(lambda v: int(v * (1.0 if on else 0.45))))
+            layer.alpha_composite(card, (x - card.width // 2, line_y - 118 - card.height))
+        draw.ellipse((x - 30, line_y - 30, x + 30, line_y + 30),
+                     fill=rgb(TEAL if on else "#182A36"),
+                     outline=rgb(TEAL if on else WEAK, 230), width=4)
+        draw.text((x, line_y - 1), f"{index + 1}", font=font(BOLD, 34),
                   fill=rgb("#08131A") if on else rgb(WEAK), anchor="mm")
-        draw.text((x, line_y - 78), stop.get("label", ""), font=font(BOLD, 36),
+        draw.text((x, line_y - 64), stop.get("label", ""), font=font(BOLD, 42),
                   fill=rgb(TEXT if on else WEAK), anchor="mm")
         detail = stop.get("value", "")
         if detail:
             for row, line in enumerate(detail.split("\n")):
-                draw.text((x, line_y + 74 + row * 44), line, font=font(REG, 28),
+                draw.text((x, line_y + 86 + row * 48), line, font=font(REG, 32),
                           fill=rgb(SUB if on else WEAK), anchor="mm")
+    if spec.get("caption"):
+        draw.text((MARGIN, int(spec.get("caption_y", 1180))), spec["caption"],
+                  font=font(REG, 30), fill=rgb(SUB), anchor="la")
+    if spec.get("note"):
+        draw.text((MARGIN, int(spec.get("note_y", 1240))), spec["note"],
+                  font=font(REG, 24), fill=rgb(WEAK), anchor="la")
+    return layer
+
+
+def draw_gallery(spec: dict, t: float, assets: Path) -> Image.Image:
+    """图鉴页：一排/多排真实缩略图，逐张淡入，用来展示页面原型或成稿样本。"""
+    layer, draw = scrim()
+    rel = t - float(spec["start"])
+    if spec.get("kicker"):
+        screens._kicker(draw, spec["kicker"])
+    screens._title(draw, spec.get("title", ""), size=int(spec.get("title_size", 62)),
+                   y=int(spec.get("title_y", 250)))
+
+    items = spec.get("items") or []
+    cols = max(1, int(spec.get("cols", len(items) or 1)))
+    gap = int(spec.get("gap", 18))
+    width = int(spec.get("width", W - 2 * MARGIN))
+    tile_w = (width - (cols - 1) * gap) // cols
+    tile_h = int(spec.get("tile_h", round(tile_w * 16 / 9)))
+    y0 = int(spec.get("grid_y", 430))
+    label_size = int(spec.get("label_size", 26))
+    for index, item in enumerate(items):
+        row, col = divmod(index, cols)
+        x = MARGIN + col * (tile_w + gap)
+        y = y0 + row * (tile_h + gap + 52)
+        on = rel >= 0.15 + 0.12 * index
+        path = Path(item["src"]) if Path(item["src"]).is_absolute() else assets / item["src"]
+        image = Image.open(path).convert("RGB")
+        crop = item.get("crop")
+        if crop:
+            image = image.crop(tuple(int(v) for v in crop))
+        card = _flat_card(image, (tile_w, tile_h), radius=18)
+        card.putalpha(card.getchannel("A").point(lambda v: int(v * (1.0 if on else 0.35))))
+        layer.alpha_composite(card, (x, y + int(14 * (1 - on))))
+        if item.get("label"):
+            draw.text((x + tile_w // 2, y + tile_h + 52), item["label"],
+                      font=font(BOLD if on else REG, label_size),
+                      fill=rgb(TEXT if on else WEAK), anchor="mm")
     if spec.get("caption"):
         draw.text((MARGIN, int(spec.get("caption_y", 1180))), spec["caption"],
                   font=font(REG, 30), fill=rgb(SUB), anchor="la")
@@ -190,16 +256,47 @@ def prepare_listen(spec: dict, assets: Path):
 
 
 def draw_listen(spec: dict, t: float, assets: Path, readers) -> Image.Image:
+    """同句剪前 / 剪后：两块面板并排、按 switch 硬切，右侧留给圆窗。"""
     rel = t - float(spec["start"])
     switch = float(spec.get("switch", float(spec["dur"]) / 2))
     index = 0 if rel < switch else 1
-    frame = readers[index].next().convert("RGB")
-    layer = frame.convert("RGBA")
-    draw = ImageDraw.Draw(layer)
-    label = (spec.get("labels") or ["剪前 · 原片", "剪后 · skill 出稿"])[index]
-    screens._chip(draw, (64, 150), label, fill=COLORS["teal"] if index == 0 else "#F2B47A", size=30)
+
+    layer, draw = scrim()
+    if spec.get("kicker"):
+        screens._kicker(draw, spec["kicker"])
+    screens._title(draw, spec.get("title", ""), size=int(spec.get("title_size", 58)),
+                   y=int(spec.get("title_y", 236)))
+
+    panel_w = int(spec.get("panel_w", 470))
+    panel_h = int(spec.get("panel_h", 700))
+    panel_y = int(spec.get("panel_y", 330))
+    gap = int(spec.get("gap", 14))
+    xs = [MARGIN, MARGIN + panel_w + gap]
+    names = spec.get("labels") or ["剪前 · 原片", "剪后 · skill 出稿"]
+
+    for i, x in enumerate(xs):
+        frame = readers[i].next().convert("RGB")
+        ratio = max(panel_w / frame.width, panel_h / frame.height)
+        size = (round(frame.width * ratio), round(frame.height * ratio))
+        frame = frame.resize(size, Image.Resampling.LANCZOS)
+        left = (frame.width - panel_w) // 2
+        top = (frame.height - panel_h) // 2
+        frame = frame.crop((left, top, left + panel_w, top + panel_h))
+        mask = Image.new("L", (panel_w, panel_h), 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, panel_w - 1, panel_h - 1), radius=18, fill=255)
+        layer.paste(frame, (x, panel_y), mask)
+        is_active = i == index
+        draw.rounded_rectangle((x, panel_y, x + panel_w, panel_y + panel_h), radius=18,
+                               outline=rgb(TEAL if is_active else WEAK, 255 if is_active else 150),
+                               width=4 if is_active else 2)
+        screens._chip(draw, (x + 16, panel_y - 54), names[i],
+                      fill=COLORS["teal"] if i == 0 else "#F2B47A",
+                      size=26, dim=not is_active)
+
     if spec.get("caption"):
-        draw.rectangle((0, 1500, W, 1500), fill=(0, 0, 0, 0))
-        draw.text((MARGIN, int(spec.get("caption_y", 1730))), spec["caption"],
-                  font=font(BOLD, 54), fill=rgb("#FFFFFF"), anchor="la")
+        draw.text((MARGIN, int(spec.get("caption_y", 1076))), spec["caption"],
+                  font=font(BOLD, 50), fill=rgb(TEXT), anchor="la")
+    if spec.get("note"):
+        draw.text((MARGIN, int(spec.get("note_y", 1140))), spec["note"],
+                  font=font(REG, 26), fill=rgb(SUB), anchor="la")
     return layer

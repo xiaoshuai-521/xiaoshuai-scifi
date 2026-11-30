@@ -99,13 +99,15 @@ def _code_font(text: str, size: int):
     return font(MONO, size) if text.isascii() else font(REG, size)
 
 
-def _chip(draw, xy, text: str, fill=TEAL, fg=None, size: int = 26):
+def _chip(draw, xy, text: str, fill=TEAL, fg=None, size: int = 26, dim: bool = False):
+    alpha = 90 if dim else 210
     w = int(draw.textlength(text, font=font(BOLD, size))) + 34
     top = xy[1] - size // 2 - 10
     draw.rounded_rectangle((xy[0], top, xy[0] + w, xy[1] + size // 2 + 10),
-                           radius=(size // 2 + 10), fill=rgb("#0B141A", 170),
-                           outline=rgb(fill, 210), width=2)
-    draw.text((xy[0] + 17, xy[1]), text, font=font(BOLD, size), fill=rgb(fg or fill), anchor="lm")
+                           radius=(size // 2 + 10), fill=rgb("#0B141A", 150 if dim else 200),
+                           outline=rgb(fill, alpha), width=2)
+    draw.text((xy[0] + 17, xy[1]), text, font=font(BOLD, size),
+              fill=rgb(fg or fill, 150 if dim else 255), anchor="lm")
 
 
 def draw_screen(spec: dict, t: float, assets: Path) -> Image.Image:
@@ -176,6 +178,13 @@ def draw_screen(spec: dict, t: float, assets: Path) -> Image.Image:
                   fill=rgb(WEAK), anchor="lm")
     for index, chip in enumerate(spec.get("chips") or []):
         _chip(draw, (MARGIN + index * 236, 1216), chip, size=26)
+    for index, stat in enumerate(spec.get("stats") or []):
+        x = MARGIN + index * 212
+        draw.text((x, 1272), str(stat["value"]), font=font(BOLD, 58),
+                  fill=rgb(TEAL), anchor="lm")
+        draw.text((x, 1330), stat["label"], font=font(REG, 24),
+                  fill=rgb(SUB), anchor="lm")
+        draw.line((x, 1372, x + 168, 1372), fill=rgb(WEAK, 120), width=2)
     return layer
 
 
