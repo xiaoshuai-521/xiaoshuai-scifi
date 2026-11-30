@@ -41,20 +41,31 @@ DEFAULT_CIRCLE = {
 }
 
 
+def _readers(spec, assets: Path):
+    """compare / listen 两类页面要先开视频帧读取器。"""
+    kind = spec.get("kind")
+    if kind == "compare":
+        import scifi_screens
+        return scifi_screens.prepare_compare(spec, assets)
+    if kind == "listen":
+        import scifi_styles
+        return scifi_styles.prepare_listen(spec, assets)
+    return None
+
+
 def render_pages(specs, assets: Path, source: Path):
     out = {}
-    import scifi_screens
     for spec in specs:
         start, dur = float(spec["start"]), float(spec["dur"])
         target = assets / f"page_{spec['id']}.mp4"
-        state = scifi_screens.prepare_compare(spec, assets) if spec.get("kind") == "compare" else None
+        state = _readers(spec, assets)
         render_video(target, start - PAD, start + dur + PAD,
                      lambda t, s=spec, st=state: pages.draw_page(s, t, assets, st))
         preview_at = start + float(spec.get("preview_at", dur * 0.6))
         if state:
             for reader in state:
                 reader.close()
-            state = scifi_screens.prepare_compare(spec, assets)
+            state = _readers(spec, assets)
         pages.draw_page(spec, preview_at, assets, state).save(assets / f"preview_{spec['id']}.png")
         if state:
             for reader in state:
@@ -101,21 +112,27 @@ def resolve(plan, specs, page_files, burst_files, chapters, cta_path, cta_spec, 
     shots = list(plan.get("shots") or [])
     for spec in specs:
         own = {**circle, **(spec.get("circle") or {})}
-        shots.append({
-            "mode": "pip",
-            "pip_shape": "circle",
+        shot = {
             "start": float(spec["start"]),
             "dur": float(spec["dur"]),
             "src": str(page_files[spec["id"]]),
             "src_start": PAD,
-            "circle_diameter": own["diameter"],
-            "circle_x": own["x"],
-            "circle_top": own["top"],
-            "circle_rim": own["rim"],
-            "face_y": own.get("face_y", circle["face_y"]),
             "line": spec.get("line") or spec.get("title") or "资料页",
             "reason": spec.get("reason") or "科幻资料页（scifi）",
-        })
+        }
+        if spec.get("mode", "pip") == "cutaway":
+            shot["mode"] = "cutaway"
+        else:
+            shot.update({
+                "mode": "pip",
+                "pip_shape": "circle",
+                "circle_diameter": own["diameter"],
+                "circle_x": own["x"],
+                "circle_top": own["top"],
+                "circle_rim": own["rim"],
+                "face_y": own.get("face_y", circle["face_y"]),
+            })
+        shots.append(shot)
     for spec in plan.get("scifi", {}).get("bursts") or []:
         key = spec.get("id", spec["kind"])
         shots.append({

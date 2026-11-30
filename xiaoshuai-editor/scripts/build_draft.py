@@ -7,6 +7,7 @@ plan 里 start 为负数表示从结尾倒数（-1.9 = 结尾前 1.9 秒）。
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -17,9 +18,9 @@ import cards
 import images
 import shots
 import pyJianYingDraft as d
-from pyJianYingDraft import (KeyframeProperty, Timerange, TrackSpec, TrackType,
-                             VideoCharacterEffectType, VideoMaterial, VideoSceneEffectType,
-                             VideoSegment)
+from pyJianYingDraft import (AudioMaterial, AudioSegment, KeyframeProperty, Timerange,
+                             TrackSpec, TrackType, VideoCharacterEffectType, VideoMaterial,
+                             VideoSceneEffectType, VideoSegment)
 
 SEC = d.SEC
 SNAP = 0.3          # 运镜段与段之间的快速过渡秒数
@@ -63,13 +64,60 @@ def add_image(script, spec, png, total_sec):
     script.add_segment(seg, "images")
 
 
-def camera(main, beats, total_sec):
-    """beats: [[起点秒, 起始缩放, 结束缩放, 备注], ...]；每段末尾缩放到结束值，下一段 SNAP 秒内切到新起始值。"""
+def camera(main, beats, total_sec, offset=0.0):
+    """beats: [[起点秒, 起始缩放, 结束缩放, 备注], ...]；每段末尾缩放到结束值，下一段 SNAP 秒内切到新起始值。
+    offset 用于主轨被拆段后的分段（关键帧按段内相对时间写）。"""
     for i, (t, s0, s1, *_rest) in enumerate(beats):
         t_end = beats[i + 1][0] if i + 1 < len(beats) else total_sec
         t_in = 0.0 if i == 0 else t + SNAP
-        main.add_keyframe(KeyframeProperty.uniform_scale, int(min(t_in, total_sec) * SEC), s0)
-        main.add_keyframe(KeyframeProperty.uniform_scale, int(min(t_end, total_sec) * SEC), s1)
+        t_in = max(t_in, offset)
+        if t_end <= offset:
+            continue
+        main.add_keyframe(KeyframeProperty.uniform_scale, int((t_in - offset) * SEC), s0)
+        main.add_keyframe(KeyframeProperty.uniform_scale, int((t_end - offset) * SEC), s1)
+
+
+def add_main(script, plan, vm, total, total_sec):
+    """主轨：默认一整段；有 audio.muted 窗口时按窗口拆段，被静音的段 volume=0。"""
+    muted = [(at(a, total_sec), at(b, total_sec))
+             for a, b in (plan.get("audio") or {}).get("muted", [])]
+    cues = sorted({0.0, total_sec, *[value for window in muted for value in window]})
+    for index in range(len(cues) - 1):
+        start, end = cues[index], cues[index + 1]
+        if end - start < 1e-3:
+            continue
+        silent = any(a - 1e-6 <= start < b - 1e-6 for a, b in muted)
+        seg = VideoSegment(vm, Timerange(int(start * SEC), int((end - start) * SEC)),
+                           source_timerange=Timerange(int(start * SEC), int((end - start) * SEC)),
+                           volume=0.0 if silent else 1.0)
+        camera(seg, plan.get("beats", []), total_sec, offset=start)
+        script.add_segment(seg, "main")
+
+
+def add_audio(script, plan, plan_dir, assets, total_sec):
+    """旁路音轨：把外部音频（原片 / 上一版成片）在指定时间点叠进来。
+    素材必须没有视频流，所以先用 ffmpeg 抽成 m4a 再交给剪映。"""
+    spec = plan.get("audio") or {}
+    clips = spec.get("clips") or []
+    if not clips:
+        return
+    track = spec.get("track", "对照音")
+    script.append_track(TrackSpec(TrackType.audio, track))
+    ffmpeg, _codec = shots.encoder()
+    for index, clip in enumerate(clips):
+        src = Path(clip["src"])
+        if not src.is_absolute():
+            src = (Path(plan_dir) / src).resolve()
+        start = at(clip["start"], total_sec)
+        dur = min(float(clip["dur"]), total_sec - start)
+        tap = Path(assets) / f"tap_{index}.m4a"
+        subprocess.run([ffmpeg, "-v", "error", "-y", "-ss", f"{float(clip.get('src_start', 0)):.3f}",
+                        "-t", f"{dur + 0.2:.3f}", "-i", str(src), "-vn", "-c:a", "aac",
+                        "-b:a", "192k", str(tap)], check=True)
+        material = AudioMaterial(str(tap))
+        segment = AudioSegment(material, Timerange(int(start * SEC), int(dur * SEC)),
+                               volume=float(clip.get("volume", 1.0)))
+        script.add_segment(segment, track)
 
 
 def add_effects(script, fx_list, total_sec):
@@ -164,10 +212,9 @@ def assemble(script, plan, plan_dir, card_dir):
     total_sec = total / SEC
     print(f"视频时长 {total_sec:.2f}s")
 
-    video = VideoSegment(vm, Timerange(0, total), source_timerange=Timerange(0, total))
-    camera(video, plan.get("beats", []), total_sec)
-    script.add_segment(video, "main")
+    add_main(script, plan, vm, total, total_sec)
     shots.add_shots(script, plan, plan_dir, card_dir, vm)
+    add_audio(script, plan, plan_dir, card_dir, total_sec)
     if "shot_captions" in plan:
         shots.shot_captions(script, plan, card_dir)
 

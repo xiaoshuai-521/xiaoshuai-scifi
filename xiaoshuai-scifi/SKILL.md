@@ -56,7 +56,7 @@ python xiaoshuai-scifi\scripts\build_scifi.py plans\plan_xxx.json --draft-root D
 | --- | --- |
 | `episode` | `{label, day, ep}`，如「挑战日志 / DAY 01 / EP.01」 |
 | `chapters` | `[[秒, 标签], ...]`，角标出现点与章节词；每 2 秒左右一个 |
-| `pages` | 资料页数组，`kind` 取 `target` / `research` / `log` / `screen` / `compare` |
+| `pages` | 资料页数组，`kind` 取 `target` / `research` / `log` / `screen` / `compare` / `lines` / `calendar` / `proof` / `route` / `listen` |
 | `bursts` | 自制片段数组，`kind` 取 `scan` / `spin` |
 | `cta` | `{start, dur, left:[标题,副标题], right:[标题,副标题]}` |
 | `circle` | 覆盖圆窗几何：`diameter / x / top / rim / face_y` |
@@ -82,7 +82,29 @@ python xiaoshuai-scifi\scripts\build_scifi.py plans\plan_xxx.json --draft-root D
 柔擦：`shot_wipe` 的 `mode` 取 `wipe`（默认，横向柔边扫过）或 `fade`（整帧交叉溶解，
 切点密、画面元素多时更稳、不晕）；`frames` 取 5–14，`fade` 建议 10。
 
-每个页面还可以带 `circle:{diameter,x,top,rim,face_y}` 覆盖全局圆窗（同一期里换构图时用）。
+每个页面还可以带 `circle:{diameter,x,top,rim,face_y}` 覆盖全局圆窗（同一期里换构图时用），
+以及 `mode`：缺省 `pip`（铺满 + 右下圆窗），写 `cutaway` 则整页铺满、不出圆窗。
+
+「标题 + 白卡 + 圆窗」最容易被观众认成模板，整期占比压到 3/15 左右，其余用下面五种原型
+（`scifi_styles.py`，全部只画图形、不依赖剪映原生特效）：
+
+- `lines`：整帧大字页，`title` + `lines[2–3 条]`（左侧青条，按 `0.35 + 0.45*i` 逐条点亮）+
+  `caption` / `note`。判断句（「日更做不到」「剪给谁」「省多少」）直接切这种页或真人，别压白卡。
+- `calendar`：两行七格日历，`cells` / `filled` / `light_at`（第 `filled+1` 格点亮时刻）/ `cols` /
+  `cell` / `gap` / `grid_y`，底部 `left` / `right` 两端对齐。用于「连续第 N 天」。
+- `proof`：单张截图定点取证，`image` + `crop` 套白卡，`pos:[左,上]` 与 `card_y` 固定落点，
+  `ring` 画青绿描边框、`label` 出小 chip；两拍用**同一个 `pos` / `card_y`** 即同位置匹配切
+  （仓库名 → Release 版号）。
+- `route`：横向三站路线，`stops:[{at,label,value}]`，`line_y` 默认 760、`x0`/`x1` 默认 150/1770，
+  每个 `at` 点亮一站并在下方写结果；「一个长镜头三拍」用它。
+- `listen`：`before` / `after` 各 `{src, start, crop?}`，按 `switch` 秒硬切，左上 chip 依次写
+  「剪前 · 原片」「剪后 · 成稿」。主时间线若不剪短，两段声音完全一样，这一页只证明画面对比；
+  要听出停顿差异得先用 `audio.muted` 剪短主轨。
+
+整期可以完全不用 `shot_wipe`（硬切 + 同位置匹配切 + 页内逐点点亮），比每 2 秒一次横擦稳得多。
+
+音频（可选）：`audio: {"muted": [[起,止]], "clips": [{"src","start","dur","volume"}]}`。
+`muted` 把主轨对应段拆成 `volume=0`，`clips` 用 ffmpeg 抽成 m4a 挂到「对照音」轨。
 
 `bursts[]`：`scan` 用 `readout:[两行读数]`（只能拉丁字符，MONO 字体没有中文字形；读数与
 SCAN% 都带深色底板，压在亮背景或光带上也读得清）；`spin` 用 `header`、`labels`、`thumbs`

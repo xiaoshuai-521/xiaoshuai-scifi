@@ -94,6 +94,11 @@ def draw_target(spec: dict, t: float) -> Image.Image:
         text(draw, (64, 470 + 12 * (1 - p)), spec.get("big", "10 万元"),
              font(BOLD, 116), rgb(TEAL, int(255 * p)))
 
+    axis = spec.get("axis")
+    if isinstance(axis, dict):
+        axis = [axis.get("left", "今天"), axis.get("right", "一年后")]
+    axis = list(axis) if axis else ["今天", "一年后"]
+
     p = fade(rel, 0.22, 0.4)
     if p:
         x0, x1, y = 64, 704, 900
@@ -104,12 +109,12 @@ def draw_target(spec: dict, t: float) -> Image.Image:
         if p > .92:
             a = int(255 * (p - .92) / .08)
             draw.rectangle((x1 - 3, y - 20, x1, y + 20), fill=rgb(SUB, a))
-            left, right = spec.get("axis", ["今天", "一年后"])
+            left, right = axis
             text(draw, (x1, y + 62), right, font(REG, 32), rgb(SUB, a), anchor="mm")
     p = fade(rel, 0.40, 0.25)
     if p:
         a = int(255 * p)
-        left, _ = spec.get("axis", ["今天", "一年后"])
+        left, _ = axis
         text(draw, (64, 962), left, font(REG, 32), rgb(SUB, a))
         if spec.get("day"):
             text(draw, (64, 828), spec["day"], font(MONO, 28), rgb(TEAL, a))
@@ -226,4 +231,10 @@ def draw_page(spec: dict, t: float, assets: Path, state=None) -> Image.Image:
     if kind == "screen":
         import scifi_screens
         return scifi_screens.draw_screen(spec, t, assets)
+    if kind == "listen":
+        import scifi_styles
+        return scifi_styles.draw_listen(spec, t, assets, state)
+    if kind in ("calendar", "proof", "route", "lines"):
+        import scifi_styles
+        return getattr(scifi_styles, f"draw_{kind}")(spec, t, assets)
     return RENDERERS[kind](spec, t, assets)
