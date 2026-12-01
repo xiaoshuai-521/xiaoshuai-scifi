@@ -212,7 +212,7 @@ def draw_gallery(spec: dict, t: float, assets: Path) -> Image.Image:
     items = spec.get("items") or []
     cols = max(1, int(spec.get("cols", len(items) or 1)))
     gap = int(spec.get("gap", 18))
-    width = int(spec.get("width", W - 2 * MARGIN))
+    width = min(int(spec.get("width", W - 2 * MARGIN)), W - 2 * MARGIN)
     tile_w = (width - (cols - 1) * gap) // cols
     tile_h = int(spec.get("tile_h", round(tile_w * 16 / 9)))
     y0 = int(spec.get("grid_y", 430))

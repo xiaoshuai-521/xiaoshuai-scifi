@@ -6,7 +6,6 @@ imageio_ffmpeg 缺失时退回剪映自带 ffmpeg 的 mpeg4（画质略降，但
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 from pathlib import Path
 
@@ -24,10 +23,9 @@ COLORS = {
     "card": "#F7F8F5",
 }
 
-FONT_DIR = Path(os.environ.get("XS_FONT_DIR") or "C:/Windows/Fonts")
-BOLD = str(FONT_DIR / "msyhbd.ttc")
-REG = str(FONT_DIR / "msyh.ttc")
-MONO = str(FONT_DIR / "consolab.ttf")
+BOLD = "C:/Windows/Fonts/msyhbd.ttc"
+REG = "C:/Windows/Fonts/msyh.ttc"
+MONO = "C:/Windows/Fonts/consolab.ttf"
 
 
 def rgb(value: str, alpha: int = 255):
@@ -55,25 +53,26 @@ def load_plan(path: Path) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8-sig"))
 
 
-def editor_scripts() -> Path:
-    """xiaoshuai-editor 的 scripts 目录：XIAOSHUAI_EDITOR 覆盖，默认同级 skill。"""
-    override = os.environ.get("XIAOSHUAI_EDITOR")
-    if override:
-        return Path(override) / "scripts"
-    return Path(__file__).resolve().parents[2] / "xiaoshuai-editor" / "scripts"
-
-
 def ffmpeg_exe() -> tuple[str, list[str]]:
     """返回 (ffmpeg 路径, 编码参数)。优先 imageio_ffmpeg + libx264。"""
     try:
         import imageio_ffmpeg
     except ImportError:
         import sys
-        sys.path.insert(0, str(editor_scripts()))
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "xiaoshuai-editor" / "scripts"))
         from common import find_ffmpeg
         return find_ffmpeg(), ["-c:v", "mpeg4", "-q:v", "3"]
     return imageio_ffmpeg.get_ffmpeg_exe(), [
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "17"]
+
+
+def flatten(frame: Image.Image) -> Image.Image:
+    """把透明图层压到页面底色上。页面是整帧画面，透明处应当是深蓝底，不能直接丢掉 alpha（会变黑）。"""
+    if frame.mode != "RGBA":
+        return frame.convert("RGB")
+    base = Image.new("RGBA", frame.size, rgb(COLORS["bg"]))
+    base.alpha_composite(frame)
+    return base.convert("RGB")
 
 
 def render_video(path: Path, first: float, last: float, draw_frame):
@@ -89,8 +88,8 @@ def render_video(path: Path, first: float, last: float, draw_frame):
     for index in range(count):
         frame = draw_frame(first + index / FPS)
         if frame.size != (W, H):
-            raise SystemExit(f"单帧尺寸 {frame.size} 与画布 {W}×{H} 不一致")
-        proc.stdin.write(frame.convert("RGB").tobytes())
+            raise SystemExit(f"绘帧尺寸 {frame.size} 与画布 {W}×{H} 不一致")
+        proc.stdin.write(flatten(frame).tobytes())
     proc.stdin.close()
     if proc.wait():
         raise SystemExit(f"编码失败 {path}")

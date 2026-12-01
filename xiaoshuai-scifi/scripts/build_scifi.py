@@ -55,7 +55,10 @@ def _readers(spec, assets: Path):
 
 def render_pages(specs, assets: Path, source: Path):
     out = {}
-    for spec in specs:
+    # 图鉴/路线页要把别的页面缩略图拼进去，必须等那些页面渲染完再画，否则读到上一版的旧图。
+    ordered = ([s for s in specs if "preview_" not in json.dumps(s, ensure_ascii=False)]
+               + [s for s in specs if "preview_" in json.dumps(s, ensure_ascii=False)])
+    for spec in ordered:
         start, dur = float(spec["start"]), float(spec["dur"])
         target = assets / f"page_{spec['id']}.mp4"
         state = _readers(spec, assets)
@@ -66,7 +69,8 @@ def render_pages(specs, assets: Path, source: Path):
             for reader in state:
                 reader.close()
             state = _readers(spec, assets)
-        pages.draw_page(spec, preview_at, assets, state).save(assets / f"preview_{spec['id']}.png")
+        common_scifi.flatten(pages.draw_page(spec, preview_at, assets, state)).save(
+            assets / f"preview_{spec['id']}.png")
         if state:
             for reader in state:
                 reader.close()
@@ -97,8 +101,9 @@ def render_bursts(specs, assets: Path, source: Path, page_files):
             thumbs = [hud.page_thumb(assets / f"preview_{pid}.png", (200, 360))
                       for pid in spec["thumbs"]]
             painter = lambda t, s=spec, th=thumbs: hud.spin_frame(t, s, th)
-            pages.draw_page(next(p for p in PAGES_CACHE if p["id"] == spec["thumbs"][0]),
-                            spec["start"] + 1.4, assets).save(assets / "preview_spin.png")
+            common_scifi.flatten(pages.draw_page(
+                next(p for p in PAGES_CACHE if p["id"] == spec["thumbs"][0]),
+                spec["start"] + 1.4, assets)).save(assets / "preview_spin.png")
         else:
             raise SystemExit(f"未知 burst 类型：{kind}")
         target = hud.bake_burst(name, spec, source, assets, painter)
@@ -184,18 +189,28 @@ def resolve(plan, specs, page_files, burst_files, chapters, cta_path, cta_spec, 
 PAGES_CACHE: list[dict] = []
 
 
+def _resolve_one(value, plan_dir: Path, assets: Path):
+    if not value or Path(value).is_absolute():
+        return value
+    for base in (plan_dir, assets):
+        candidate = (base / value).resolve()
+        if candidate.exists():
+            return str(candidate)
+    return value
+
+
 def resolve_page_images(specs, plan_dir: Path, assets: Path):
     """截图路径：绝对路径原样用；相对路径先按 plan 目录找，再按 assets 目录找。"""
     for spec in specs:
         for key in ("image", "shot", "source"):
-            value = spec.get(key)
-            if not value or Path(value).is_absolute():
-                continue
-            for base in (plan_dir, assets):
-                candidate = (base / value).resolve()
-                if candidate.exists():
-                    spec[key] = str(candidate)
-                    break
+            if spec.get(key):
+                spec[key] = _resolve_one(spec[key], plan_dir, assets)
+        for item in spec.get("items") or []:
+            if item.get("src"):
+                item["src"] = _resolve_one(item["src"], plan_dir, assets)
+        for stop in spec.get("stops") or []:
+            if stop.get("thumb"):
+                stop["thumb"] = _resolve_one(stop["thumb"], plan_dir, assets)
 
 
 def main():
