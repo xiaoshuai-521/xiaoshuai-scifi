@@ -51,25 +51,25 @@ def draw_lines(spec: dict, t: float, assets: Path) -> Image.Image:
     if spec.get("kicker"):
         screens._kicker(draw, spec["kicker"])
     title = spec.get("title", "")
-    size = int(spec.get("title_size", 84))
+    size = int(spec.get("title_size", 100))
     for index, line in enumerate(title.split("\n")):
-        draw.text((MARGIN, int(spec.get("title_y", 430)) + index * (size + 20), ),
+        draw.text((MARGIN, int(spec.get("title_y", 430)) + index * (size + 14), ),
                   line, font=font(BOLD, size), fill=rgb(TEXT), anchor="la")
 
     y = int(spec.get("lines_y", 760))
     for index, line in enumerate(spec.get("lines") or []):
         on = rel >= 0.35 + index * 0.45
-        draw.rectangle((MARGIN, y + 6, MARGIN + 4, y + 62),
+        draw.rectangle((MARGIN, y + 6, MARGIN + 6, y + 76),
                        fill=rgb(TEAL, 255 if on else 90))
-        draw.text((MARGIN + 34, y), line, font=font(REG, 46),
+        draw.text((MARGIN + 40, y), line, font=font(REG, 56),
                   fill=rgb(TEXT if on else WEAK), anchor="la")
-        y += 106
+        y += 120
     if spec.get("caption"):
         draw.text((MARGIN, int(spec.get("caption_y", 1180))), spec["caption"],
-                  font=font(REG, 30), fill=rgb(SUB), anchor="la")
+                  font=font(REG, 36), fill=rgb(SUB), anchor="la")
     if spec.get("note"):
         draw.text((MARGIN, int(spec.get("note_y", 1240))), spec["note"],
-                  font=font(REG, 24), fill=rgb(WEAK), anchor="la")
+                  font=font(REG, 28), fill=rgb(WEAK), anchor="la")
     return layer
 
 
@@ -79,7 +79,7 @@ def draw_calendar(spec: dict, t: float, assets: Path) -> Image.Image:
     rel = t - float(spec["start"])
     if spec.get("kicker"):
         screens._kicker(draw, spec["kicker"])
-    screens._title(draw, spec.get("title", ""), size=int(spec.get("title_size", 64)),
+    screens._title(draw, spec.get("title", ""), size=int(spec.get("title_size", 78)),
                    y=int(spec.get("title_y", 250)))
 
     total = int(spec.get("cells", 14))
@@ -105,19 +105,19 @@ def draw_calendar(spec: dict, t: float, assets: Path) -> Image.Image:
                                outline=rgb(TEAL if on else WEAK, 255 if just else 150),
                                width=3 if just else 2)
         draw.text((x + cell // 2, y + cell // 2 - 2), f"{index + 1:02d}",
-                  font=font(MONO, int(cell * 0.32)),
+                  font=font(MONO, int(cell * 0.34)),
                   fill=rgb("#08131A") if just else (rgb(TEAL) if on else rgb(WEAK)), anchor="mm")
 
     bottom = y0 + rows * (cell + gap) + 6
-    draw.text((x0, bottom), spec.get("left", "已更新 13 条"), font=font(BOLD, 34),
+    draw.text((x0, bottom), spec.get("left", "已更新 13 条"), font=font(BOLD, 40),
               fill=rgb(TEXT), anchor="la")
-    draw.text((x0 + grid_w, bottom), spec.get("right", "目标 365 天"), font=font(REG, 34),
+    draw.text((x0 + grid_w, bottom), spec.get("right", "目标 365 天"), font=font(REG, 40),
               fill=rgb(SUB), anchor="ra")
     if spec.get("caption"):
-        draw.text((MARGIN, bottom + 74), spec["caption"], font=font(REG, 30),
+        draw.text((MARGIN, bottom + 74), spec["caption"], font=font(REG, 34),
                   fill=rgb(SUB), anchor="la")
     if spec.get("note"):
-        draw.text((MARGIN, bottom + 122), spec["note"], font=font(REG, 24),
+        draw.text((MARGIN, bottom + 122), spec["note"], font=font(REG, 28),
                   fill=rgb(WEAK), anchor="la")
     return layer
 
@@ -127,7 +127,7 @@ def draw_proof(spec: dict, t: float, assets: Path) -> Image.Image:
     layer, draw = scrim()
     if spec.get("kicker"):
         screens._kicker(draw, spec["kicker"])
-    screens._title(draw, spec.get("title", ""), size=int(spec.get("title_size", 62)),
+    screens._title(draw, spec.get("title", ""), size=int(spec.get("title_size", 72)),
                    y=int(spec.get("title_y", 232)))
 
     image = _image(spec, assets)
@@ -143,13 +143,13 @@ def draw_proof(spec: dict, t: float, assets: Path) -> Image.Image:
         draw.rounded_rectangle((x, y, x + w, y + h), radius=10, outline=rgb(TEAL), width=4)
     label = spec.get("label")
     if label:
-        screens._chip(draw, (int(pos[0]) + 30, int(pos[1]) + 26), label, size=24)
+        screens._chip(draw, (int(pos[0]) + 30, int(pos[1]) + 26), label, size=28)
     bottom = int(pos[1]) + card.height + 20
     if spec.get("caption"):
-        draw.text((MARGIN, bottom), spec["caption"], font=font(REG, 30), fill=rgb(SUB), anchor="la")
+        draw.text((MARGIN, bottom), spec["caption"], font=font(REG, 34), fill=rgb(SUB), anchor="la")
         bottom += 46
     if spec.get("note"):
-        draw.text((MARGIN, bottom), spec["note"], font=font(REG, 24), fill=rgb(WEAK), anchor="la")
+        draw.text((MARGIN, bottom), spec["note"], font=font(REG, 28), fill=rgb(WEAK), anchor="la")
     return layer
 
 
@@ -159,15 +159,15 @@ def draw_route(spec: dict, t: float, assets: Path) -> Image.Image:
     rel = t - float(spec["start"])
     if spec.get("kicker"):
         screens._kicker(draw, spec["kicker"])
-    screens._title(draw, spec.get("title", ""), size=int(spec.get("title_size", 62)),
+    screens._title(draw, spec.get("title", ""), size=int(spec.get("title_size", 72)),
                    y=int(spec.get("title_y", 250)))
 
     stops = spec.get("stops") or []
     line_y = int(spec.get("line_y", 800))
     left, right = int(spec.get("x0", 160)), int(spec.get("x1", W - 160))
     step = (right - left) // max(1, len(stops) - 1)
-    thumb_w = int(spec.get("thumb_w", 176))
-    thumb_h = int(spec.get("thumb_h", 313))
+    thumb_w = int(spec.get("thumb_w", 216))
+    thumb_h = int(spec.get("thumb_h", 384))
     draw.line((left, line_y, right, line_y), fill=rgb(WEAK, 170), width=4)
     for index, stop in enumerate(stops):
         x = left + index * step
@@ -178,25 +178,25 @@ def draw_route(spec: dict, t: float, assets: Path) -> Image.Image:
             image = Image.open(path).convert("RGB")
             card = screens.white_card(image, (thumb_w, thumb_h), radius=18)
             card.putalpha(card.getchannel("A").point(lambda v: int(v * (1.0 if on else 0.45))))
-            layer.alpha_composite(card, (x - card.width // 2, line_y - 118 - card.height))
-        draw.ellipse((x - 30, line_y - 30, x + 30, line_y + 30),
+            layer.alpha_composite(card, (x - card.width // 2, line_y - 132 - card.height))
+        draw.ellipse((x - 36, line_y - 36, x + 36, line_y + 36),
                      fill=rgb(TEAL if on else "#182A36"),
                      outline=rgb(TEAL if on else WEAK, 230), width=4)
-        draw.text((x, line_y - 1), f"{index + 1}", font=font(BOLD, 34),
+        draw.text((x, line_y - 1), f"{index + 1}", font=font(BOLD, 40),
                   fill=rgb("#08131A") if on else rgb(WEAK), anchor="mm")
-        draw.text((x, line_y - 64), stop.get("label", ""), font=font(BOLD, 42),
+        draw.text((x, line_y - 76), stop.get("label", ""), font=font(BOLD, 50),
                   fill=rgb(TEXT if on else WEAK), anchor="mm")
         detail = stop.get("value", "")
         if detail:
             for row, line in enumerate(detail.split("\n")):
-                draw.text((x, line_y + 86 + row * 48), line, font=font(REG, 32),
+                draw.text((x, line_y + 96 + row * 56), line, font=font(REG, 38),
                           fill=rgb(SUB if on else WEAK), anchor="mm")
     if spec.get("caption"):
         draw.text((MARGIN, int(spec.get("caption_y", 1180))), spec["caption"],
-                  font=font(REG, 30), fill=rgb(SUB), anchor="la")
+                  font=font(REG, 34), fill=rgb(SUB), anchor="la")
     if spec.get("note"):
         draw.text((MARGIN, int(spec.get("note_y", 1240))), spec["note"],
-                  font=font(REG, 24), fill=rgb(WEAK), anchor="la")
+                  font=font(REG, 28), fill=rgb(WEAK), anchor="la")
     return layer
 
 
@@ -206,7 +206,7 @@ def draw_gallery(spec: dict, t: float, assets: Path) -> Image.Image:
     rel = t - float(spec["start"])
     if spec.get("kicker"):
         screens._kicker(draw, spec["kicker"])
-    screens._title(draw, spec.get("title", ""), size=int(spec.get("title_size", 62)),
+    screens._title(draw, spec.get("title", ""), size=int(spec.get("title_size", 72)),
                    y=int(spec.get("title_y", 250)))
 
     items = spec.get("items") or []
@@ -216,7 +216,7 @@ def draw_gallery(spec: dict, t: float, assets: Path) -> Image.Image:
     tile_w = (width - (cols - 1) * gap) // cols
     tile_h = int(spec.get("tile_h", round(tile_w * 16 / 9)))
     y0 = int(spec.get("grid_y", 430))
-    label_size = int(spec.get("label_size", 26))
+    label_size = int(spec.get("label_size", 32))
     for index, item in enumerate(items):
         row, col = divmod(index, cols)
         x = MARGIN + col * (tile_w + gap)
@@ -236,10 +236,10 @@ def draw_gallery(spec: dict, t: float, assets: Path) -> Image.Image:
                       fill=rgb(TEXT if on else WEAK), anchor="mm")
     if spec.get("caption"):
         draw.text((MARGIN, int(spec.get("caption_y", 1180))), spec["caption"],
-                  font=font(REG, 30), fill=rgb(SUB), anchor="la")
+                  font=font(REG, 34), fill=rgb(SUB), anchor="la")
     if spec.get("note"):
         draw.text((MARGIN, int(spec.get("note_y", 1240))), spec["note"],
-                  font=font(REG, 24), fill=rgb(WEAK), anchor="la")
+                  font=font(REG, 28), fill=rgb(WEAK), anchor="la")
     return layer
 
 
@@ -264,11 +264,11 @@ def draw_listen(spec: dict, t: float, assets: Path, readers) -> Image.Image:
     layer, draw = scrim()
     if spec.get("kicker"):
         screens._kicker(draw, spec["kicker"])
-    screens._title(draw, spec.get("title", ""), size=int(spec.get("title_size", 58)),
+    screens._title(draw, spec.get("title", ""), size=int(spec.get("title_size", 70)),
                    y=int(spec.get("title_y", 236)))
 
-    panel_w = int(spec.get("panel_w", 470))
-    panel_h = int(spec.get("panel_h", 700))
+    panel_w = int(spec.get("panel_w", 466))
+    panel_h = int(spec.get("panel_h", 760))
     panel_y = int(spec.get("panel_y", 330))
     gap = int(spec.get("gap", 14))
     xs = [MARGIN, MARGIN + panel_w + gap]
@@ -291,12 +291,12 @@ def draw_listen(spec: dict, t: float, assets: Path, readers) -> Image.Image:
                                width=4 if is_active else 2)
         screens._chip(draw, (x + 16, panel_y - 54), names[i],
                       fill=COLORS["teal"] if i == 0 else "#F2B47A",
-                      size=26, dim=not is_active)
+                      size=30, dim=not is_active)
 
     if spec.get("caption"):
         draw.text((MARGIN, int(spec.get("caption_y", 1076))), spec["caption"],
-                  font=font(BOLD, 50), fill=rgb(TEXT), anchor="la")
+                  font=font(BOLD, 56), fill=rgb(TEXT), anchor="la")
     if spec.get("note"):
         draw.text((MARGIN, int(spec.get("note_y", 1140))), spec["note"],
-                  font=font(REG, 26), fill=rgb(SUB), anchor="la")
+                  font=font(REG, 30), fill=rgb(SUB), anchor="la")
     return layer

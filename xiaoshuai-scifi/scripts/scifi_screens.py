@@ -84,13 +84,13 @@ def white_card(image: Image.Image, size: tuple[int, int], radius: int = 24) -> I
 
 def _kicker(draw, text: str):
     draw.rectangle((MARGIN, 181, MARGIN + 48, 184), fill=rgb(TEAL))
-    draw.text((MARGIN + 64, 168), text, font=font(REG, 32), fill=rgb(TEAL), anchor="lm")
+    draw.text((MARGIN + 64, 168), text, font=font(REG, 38), fill=rgb(TEAL), anchor="lm")
 
 
-def _title(draw, text: str, size: int = 66, y: int = 258):
+def _title(draw, text: str, size: int = 76, y: int = 258):
     lines = text.split("\n")
     for index, line in enumerate(lines):
-        draw.text((MARGIN, y + index * (size + 16)), line, font=font(BOLD, size),
+        draw.text((MARGIN, y + index * (size + 12)), line, font=font(BOLD, size),
                   fill=rgb(TEXT), anchor="lm")
 
 
@@ -99,7 +99,7 @@ def _code_font(text: str, size: int):
     return font(MONO, size) if text.isascii() else font(REG, size)
 
 
-def _chip(draw, xy, text: str, fill=TEAL, fg=None, size: int = 26, dim: bool = False):
+def _chip(draw, xy, text: str, fill=TEAL, fg=None, size: int = 28, dim: bool = False):
     alpha = 90 if dim else 210
     w = int(draw.textlength(text, font=font(BOLD, size))) + 34
     top = xy[1] - size // 2 - 10
@@ -116,7 +116,7 @@ def draw_screen(spec: dict, t: float, assets: Path) -> Image.Image:
     p = max(0.0, min(1.0, (t - start - 0.10) / 0.45))  # 卡片轻微上浮
     if spec.get("kicker"):
         _kicker(draw, spec["kicker"])
-    _title(draw, spec.get("title", ""), size=int(spec.get("title_size", 66)))
+    _title(draw, spec.get("title", ""), size=int(spec.get("title_size", 76)))
 
     top = int(spec.get("card_y", 350))
     rows = spec.get("rows")
@@ -129,16 +129,16 @@ def draw_screen(spec: dict, t: float, assets: Path) -> Image.Image:
         crop = spec.get("crop")
         if crop:
             source = source.crop(tuple(int(v) for v in crop))
-        height = int(spec.get("card_h", 600))
+        height = int(spec.get("card_h", 680))
         width = 952
         card = white_card(source, (width, height))
     elif rows or code:
         width = 952
         if code:
-            step = max(int(line.get("gap", 44)) for line in code)
-            height = min(int(spec.get("card_h", 640)), 84 + step * len(code) + 46)
+            step = max(int(line.get("gap", 52)) for line in code)
+            height = min(int(spec.get("card_h", 700)), 84 + step * len(code) + 46)
         else:
-            height = min(int(spec.get("card_h", 620)), 96 + 92 * len(rows) + 54)
+            height = min(int(spec.get("card_h", 660)), 96 + 92 * len(rows) + 54)
         card = Image.new("RGBA", (width + 44, height + 44), (0, 0, 0, 0))
         ImageDraw.Draw(card).rounded_rectangle(
             (22, 26, 22 + width, 26 + height), radius=26, fill=(9, 17, 23, 178))
@@ -149,16 +149,16 @@ def draw_screen(spec: dict, t: float, assets: Path) -> Image.Image:
             for line in code:
                 style = line.get("style", "cmd")
                 colour = {"cmd": TEAL, "out": SUB, "dim": WEAK, "ok": "#9BE3C6"}.get(style, SUB)
-                pen.text((60, y), line["t"], font=_code_font(line["t"], int(line.get("size", 27))),
+                pen.text((60, y), line["t"], font=_code_font(line["t"], int(line.get("size", 32))),
                          fill=rgb(colour), anchor="lm")
-                y += int(line.get("gap", 44))
+                y += int(line.get("gap", 52))
         else:
             y = 96
             for row in rows:
-                pen.text((60, y), row["label"], font=font(REG, 30), fill=rgb(SUB), anchor="lm")
-                pen.text((22 + width - 46, y), row["value"], font=font(BOLD, 32),
+                pen.text((60, y), row["label"], font=font(REG, 34), fill=rgb(SUB), anchor="lm")
+                pen.text((22 + width - 46, y), row["value"], font=font(BOLD, 40),
                          fill=rgb(row.get("accent") or TEXT), anchor="rm")
-                pen.line((60, y + 42, 22 + width - 46, y + 42), fill=rgb(WEAK, 90), width=1)
+                pen.line((60, y + 48, 22 + width - 46, y + 48), fill=rgb(WEAK, 90), width=1)
                 y += 92
     else:
         layer2, draw2 = scrim()
@@ -170,21 +170,21 @@ def draw_screen(spec: dict, t: float, assets: Path) -> Image.Image:
 
     bottom = y + card.height + 34
     if spec.get("caption"):
-        draw.text((MARGIN, bottom), spec["caption"], font=font(REG, 30),
+        draw.text((MARGIN, bottom), spec["caption"], font=font(REG, 34),
                   fill=rgb(SUB), anchor="lm")
         bottom += 46
     if spec.get("note"):
-        draw.text((MARGIN, bottom), spec["note"], font=font(REG, 24),
+        draw.text((MARGIN, bottom), spec["note"], font=font(REG, 28),
                   fill=rgb(WEAK), anchor="lm")
     for index, chip in enumerate(spec.get("chips") or []):
-        _chip(draw, (MARGIN + index * 236, 1216), chip, size=26)
+        _chip(draw, (MARGIN + index * 236, 1216), chip, size=30)
     for index, stat in enumerate(spec.get("stats") or []):
-        x = MARGIN + index * 212
-        draw.text((x, 1272), str(stat["value"]), font=font(BOLD, 58),
+        x = MARGIN + index * 226
+        draw.text((x, 1272), str(stat["value"]), font=font(BOLD, 72),
                   fill=rgb(TEAL), anchor="lm")
-        draw.text((x, 1330), stat["label"], font=font(REG, 24),
+        draw.text((x, 1330), stat["label"], font=font(REG, 28),
                   fill=rgb(SUB), anchor="lm")
-        draw.line((x, 1372, x + 168, 1372), fill=rgb(WEAK, 120), width=2)
+        draw.line((x, 1372, x + 190, 1372), fill=rgb(WEAK, 120), width=2)
     return layer
 
 
@@ -208,11 +208,11 @@ def draw_compare(spec: dict, t: float, assets: Path, readers) -> Image.Image:
     layer, draw = scrim()
     if spec.get("kicker"):
         _kicker(draw, spec["kicker"])
-    _title(draw, spec.get("title", ""), size=int(spec.get("title_size", 62)),
+    _title(draw, spec.get("title", ""), size=int(spec.get("title_size", 72)),
            y=int(spec.get("title_y", 232)))
 
     labels = spec.get("labels") or ["剪辑前", "剪辑后"]
-    panel_w, panel_h = 440, 782
+    panel_w, panel_h = 456, 800
     gap = 40
     total = panel_w * 2 + gap
     left = (W - total) // 2
@@ -223,9 +223,9 @@ def draw_compare(spec: dict, t: float, assets: Path, readers) -> Image.Image:
         card = white_card(frame, (panel_w, panel_h), radius=22)
         layer.alpha_composite(card, (x - 22, top - 22))
         accent = TEAL if index == 0 else "#F2B47A"
-        _chip(draw, (x, top - 56), label, fill=accent, size=24)
+        _chip(draw, (x, top - 56), label, fill=accent, size=28)
     note = spec.get("note")
     if note:
-        draw.text((MARGIN, top + panel_h + 40), note, font=font(REG, 24),
+        draw.text((MARGIN, top + panel_h + 40), note, font=font(REG, 28),
                   fill=rgb(WEAK), anchor="lm")
     return layer

@@ -32,7 +32,7 @@ def kicker(draw, label, alpha=255):
     """青绿短线 + 32px 说明文字，所有页共用。"""
     hairline(draw, 64, 181, 48, TEAL, alpha)
     if alpha:
-        text(draw, (128, 190), label, font(REG, 32), rgb(SUB, alpha))
+        text(draw, (128, 190), label, font(REG, 36), rgb(SUB, alpha))
 
 
 def rounded_card(base, box, radius=24):
@@ -87,12 +87,12 @@ def draw_target(spec: dict, t: float) -> Image.Image:
     p = fade(rel, 0.08, 0.28)
     if p:
         text(draw, (64, 330 + 12 * (1 - p)), spec.get("small", "一年"),
-             font(BOLD, 70), rgb(TEXT, int(255 * p)))
+             font(BOLD, 82), rgb(TEXT, int(255 * p)))
 
     p = fade(rel, 0.95, 0.24)
     if p:
         text(draw, (64, 470 + 12 * (1 - p)), spec.get("big", "10 万元"),
-             font(BOLD, 116), rgb(TEAL, int(255 * p)))
+             font(BOLD, 140), rgb(TEAL, int(255 * p)))
 
     axis = spec.get("axis")
     if isinstance(axis, dict):
@@ -110,14 +110,14 @@ def draw_target(spec: dict, t: float) -> Image.Image:
             a = int(255 * (p - .92) / .08)
             draw.rectangle((x1 - 3, y - 20, x1, y + 20), fill=rgb(SUB, a))
             left, right = axis
-            text(draw, (x1, y + 62), right, font(REG, 32), rgb(SUB, a), anchor="mm")
+            text(draw, (x1, y + 62), right, font(REG, 36), rgb(SUB, a), anchor="mm")
     p = fade(rel, 0.40, 0.25)
     if p:
         a = int(255 * p)
         left, _ = axis
-        text(draw, (64, 962), left, font(REG, 32), rgb(SUB, a))
+        text(draw, (64, 962), left, font(REG, 36), rgb(SUB, a))
         if spec.get("day"):
-            text(draw, (64, 828), spec["day"], font(MONO, 28), rgb(TEAL, a))
+            text(draw, (64, 828), spec["day"], font(MONO, 32), rgb(TEAL, a))
 
     foot = spec.get("foot") or []
     if isinstance(foot, str):
@@ -127,9 +127,9 @@ def draw_target(spec: dict, t: float) -> Image.Image:
         if p:
             a = int(255 * p)
             draw.rectangle((64, 1120, 296, 1123), fill=rgb(WEAK, a))
-            text(draw, (64, 1176), foot[0], font(REG, 32), rgb(SUB, a))
+            text(draw, (64, 1176), foot[0], font(REG, 38), rgb(SUB, a))
             if len(foot) > 1:
-                text(draw, (64, 1228), foot[1], font(REG, 28), rgb(TEAL, a))
+                text(draw, (64, 1228), foot[1], font(REG, 32), rgb(TEAL, a))
     return base.convert("RGB")
 
 
@@ -142,7 +142,7 @@ def draw_research(spec: dict, t: float, assets: Path) -> Image.Image:
 
     p = fade(rel, 0.10, 0.25)
     text(draw, (64, spec.get("title_y", 270) + 12 * (1 - p)), spec.get("title", ""),
-         font(BOLD, 70), rgb(TEXT, int(255 * p)))
+         font(BOLD, 82), rgb(TEXT, int(255 * p)))
 
     p = fade(rel, 0.16, 0.3)
     if p:
@@ -156,12 +156,12 @@ def draw_research(spec: dict, t: float, assets: Path) -> Image.Image:
         a = int(255 * p)
         caption = spec.get("caption") or ""
         if caption:
-            text(draw, (64, 990), caption, font(REG, 34), rgb(SUB, a))
+            text(draw, (64, 990), caption, font(REG, 38), rgb(SUB, a))
         scope = spec.get("scope") or []
         if scope:
-            text(draw, (64, 1085), scope[0], font(BOLD, 38), rgb(TEAL, a))
+            text(draw, (64, 1085), scope[0], font(BOLD, 44), rgb(TEAL, a))
             for i, line in enumerate(scope[1:]):
-                text(draw, (64, 1145 + i * 60), line, font(REG, 40), rgb(TEXT, a))
+                text(draw, (64, 1145 + i * 66), line, font(REG, 46), rgb(TEXT, a))
     return base.convert("RGB")
 
 
@@ -174,14 +174,14 @@ def draw_log(spec: dict, t: float, assets: Path) -> Image.Image:
 
     p = fade(rel, 0.08, 0.28)
     text(draw, (64, spec.get("title_y", 300) + 12 * (1 - p)), spec.get("title", ""),
-         font(BOLD, 70), rgb(TEXT, int(255 * p)))
+         font(BOLD, 82), rgb(TEXT, int(255 * p)))
 
     p = fade(rel, spec.get("card_at", 1.0), 0.3)
     if p and image_path(spec):
         a = int(255 * p)
         caption = spec.get("card_caption") or spec.get("caption")
         if caption:
-            text(draw, (64, 410), caption, font(REG, 30), rgb(SUB, a))
+            text(draw, (64, 410), caption, font(REG, 34), rgb(SUB, a))
         spec = dict(spec)
         spec.setdefault("box", (64, 450, 1016, 672))
         spec.setdefault("inset", 16)
@@ -197,10 +197,10 @@ def draw_log(spec: dict, t: float, assets: Path) -> Image.Image:
         if not p:
             continue
         a = int(255 * p)
-        y = int(spec.get("rows_y", 740)) + 100 * index
+        y = int(spec.get("rows_y", 740)) + 108 * index
         draw.rectangle((64, y + 8, 67, y + 40), fill=rgb(TEAL, a))
-        text(draw, (88, y + 24), label, font(REG, 40), rgb(SUB, a))
-        text(draw, (330, y + 24), value, font(BOLD, 46), rgb(TEXT, a))
+        text(draw, (88, y + 24), label, font(REG, 46), rgb(SUB, a))
+        text(draw, (330, y + 24), value, font(BOLD, 54), rgb(TEXT, a))
 
     scale = spec.get("scale")
     if scale:
@@ -210,11 +210,11 @@ def draw_log(spec: dict, t: float, assets: Path) -> Image.Image:
             y = scale.get("y", 951)
             draw.rectangle((64, y, 67, y + 32), fill=rgb(TEAL, a))
             text(draw, (88, y + 16), scale.get("label") or scale.get("text", "日更刻度"),
-                 font(REG, 40), rgb(SUB, a))
+                 font(REG, 46), rgb(SUB, a))
             draw.line((330, y + 16, 700, y + 16), fill=rgb(WEAK, a), width=3)
             draw.ellipse((318, y + 4, 336, y + 22), fill=rgb(TEAL, a))
             text(draw, (716, y + 16), scale.get("right", "365 天后"),
-                 font(REG, 40), rgb(TEAL, a))
+                 font(REG, 46), rgb(TEAL, a))
     return base.convert("RGB")
 
 
@@ -234,7 +234,7 @@ def draw_page(spec: dict, t: float, assets: Path, state=None) -> Image.Image:
     if kind == "listen":
         import scifi_styles
         return scifi_styles.draw_listen(spec, t, assets, state)
-    if kind in ("calendar", "proof", "route", "lines"):
+    if kind in ("calendar", "proof", "route", "lines", "gallery"):
         import scifi_styles
         return getattr(scifi_styles, f"draw_{kind}")(spec, t, assets)
     return RENDERERS[kind](spec, t, assets)
