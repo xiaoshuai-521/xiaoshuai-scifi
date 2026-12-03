@@ -47,6 +47,32 @@ python skills\xiaoshuai-scifi\scripts\build_scifi.py plans\plan_xxx.json --draft
 三卡旋转烘进原片（cutaway 片段）→ 合成 `assets/resolved_plan.json`（shots + overlays）→
 调 `xiaoshuai-editor` 的 `build_draft` 出剪映草稿。
 
+## 自动成稿（转写 → 计划 → 编译）
+
+```powershell
+# 1. 从原片烧录字幕转写（本机无 ASR，靠 OCR）
+python skills\xiaoshuai-scifi\scripts\transcript.py D:\剪影\11月29日.mp4 work_1129\transcript.v1.json --verify 8
+# 2. 让千问按转写写成 plan 草稿（校验不过会自动把问题回喂重试，最多 3 次）
+python skills\xiaoshuai-scifi\scripts\plan_draft.py work_1129\transcript.v1.json `
+  --video D:\剪影\11月29日.mp4 --name 小帅_11月29日_第13天_挑战日志_v7 `
+  --day "DAY 13" --ep "EP.04" `
+  --draft plans\plan_v7.draft.json --out plans\plan_11月29日_自动成稿_v7.json
+# 3. 只改转写时重编译，不重新问模型
+python skills\xiaoshuai-scifi\scripts\plan_compile.py plans\plan_v7.draft.json `
+  --transcript work_1129\transcript.v1.json --out plans\plan_11月29日_自动成稿_v7.json `
+  --video D:\剪影\11月29日.mp4 --name 小帅_11月29日_第13天_挑战日志_v7 --day "DAY 13" --ep "EP.04"
+```
+
+- `transcript.py`：裁 y1400–1800 字幕带、5fps 采样、只在字幕变化时 OCR（rapidocr rec-only），
+  输出 `cue_id / start / end / text / raw_text / confidence / evidence_frame`；`--verify N` 用
+  det+rec 慢速识别抽检相似度，`--band TOP BOTTOM` 换片源时调字幕带。
+- `plan_draft.py`：把转写渲染成 prompt，直接让模型写 plan；编译层 `validate()` 查字数、时间重叠、
+  `cue_id` 引用、页型必填、模板页 ≤3/16、章节 9–13，不过就把问题清单回喂重试。
+- `plan_compile.py`：**唯一时间来源是 cue**（原片秒数直接当页起止）；重绘字幕挑一条能塞进两行的
+  整条 cue 并保留原片换行（避免把 agent 切成 a/gent）；`bursts` 留空、`cta` 自动放片尾 3.4s。
+- 现状：OCR 专名会错（剪映→映、skill→ki），planner 页型偏保守（容易连用 lines），成稿仍需
+  人工过一遍；这两项是 v7 下一轮要改的。
+
 ## plan 数据模型
 
 顶层与 `xiaoshuai-editor` 一致：`name`、`video`、`caption_top`、`caption_style`、`shot_wipe`、
