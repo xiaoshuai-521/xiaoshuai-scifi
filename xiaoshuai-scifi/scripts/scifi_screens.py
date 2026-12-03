@@ -121,6 +121,9 @@ def draw_screen(spec: dict, t: float, assets: Path) -> Image.Image:
     top = int(spec.get("card_y", 350))
     rows = spec.get("rows")
     code = spec.get("code")
+    if code:
+        # 兼容 plan 里直接写字符串的写法：["npm run build", ...]
+        code = [{"t": item} if isinstance(item, str) else item for item in code]
     image_path = spec.get("image")
 
     if image_path:

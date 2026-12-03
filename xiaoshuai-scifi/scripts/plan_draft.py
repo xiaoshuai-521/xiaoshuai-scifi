@@ -43,13 +43,18 @@ PROMPT = """你是「小帅 · 科幻挑战日志」的剪辑编剧。给你一�
    - start 取所引第一条 cue 的 start_s（可微调 ±0.3 避开上一页），页面之间不能重叠；
    - 第一页必须是 `target`，全片只能有 1 个 `target`；
    - `calendar`、`route` 各最多 1 页，`screen` 最多 6 页，其余用 `lines`；
+   - **页型分布**：`lines` 最多 6 页；全片必须至少用 1 次 `calendar`、1 次 `route`、2 次 `screen`
+     （字幕里确实出现天数/时间推移才用 calendar，出现「谁交给谁、哪一步接哪一步」才用 route，
+     出现做法/工具/产出才用 screen）；同一种页型连续不要超过 2 页；
    - 最后一页必须在片尾 CTA（{cta:.1f}s）之前结束。
 5. 页型字段（超字数会被拒绝）：
    - target: kicker≤8, small≤12, big≤8, axis{{left≤6,right≤6}}, day≤10, foot=[最多 2 行，每行≤14 字]
    - lines: kicker≤8, title≤8, lines[2–4 行，每行≤14 字], caption≤14
    - calendar: kicker≤8, title≤8, filled=天数(int), left≤6, right≤6, caption≤14
    - route: kicker≤8, title≤8, stops[正好 3 个 {{label≤6, value≤14}}], caption≤14
-   - screen: kicker≤8, title≤8, rows[3–4 个 {{label≤6,value≤12}}] 或 code[3–6 行，每行≤26 字符], caption≤14
+   - screen: kicker≤8, title≤8, rows[3–4 个 {{label≤6,value≤12}}] 或 code[3–6 项，
+     字符串或 {{"t":"一行命令或输出","style":"cmd|out"}}，每行≤26 字符],
+     stats[正好 3 个 {{value≤8, label≤10}}]（这一页能站住的数字或步骤，只能照抄字幕里的事实）, caption≤14
 6. 文案风格：第一人称、口语、短句；不要广告腔和抽象大词；title 尽量 4–7 字；每页 caption 是一句能念出来的话。
 7. 内容安排：target 交代「这是第几天、在做什么」；中间用 lines/calendar/route/screen 把口播里的进展、方法、数据讲清楚；
    不要为凑页数写空洞的页面；字幕里没提的东西不要写。

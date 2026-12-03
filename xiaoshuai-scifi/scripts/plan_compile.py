@@ -142,6 +142,21 @@ def validate(draft: dict, transcript: dict, duration: float) -> dict:
             code = page.get("code") or []
             if not (3 <= len(rows) <= 4 or 3 <= len(code) <= 6):
                 issues.append(f"{where}: screen 需要 rows[3–4] 或 code[3–6] 行")
+            for item in code:
+                text = item if isinstance(item, str) else item.get("t", "")
+                if not text:
+                    issues.append(f"{where}: code 行缺少文字")
+                elif len(normalize(str(text))) > 26:
+                    issues.append(f"{where}: code 行「{text}」超 26 字符")
+            stats = page.get("stats") or []
+            if len(stats) != 3:
+                issues.append(f"{where}: screen 需要 stats 3 格，实际 {len(stats)}")
+            else:
+                for stat in stats:
+                    if len(normalize(str(stat.get("value", "")))) > 8:
+                        issues.append(f"{where}: stats 值「{stat.get('value')}」超 8 字")
+                    if len(normalize(str(stat.get("label", "")))) > 10:
+                        issues.append(f"{where}: stats 说明「{stat.get('label')}」超 10 字")
         if kind == "target":
             foot = page.get("foot")
             if isinstance(foot, str):
@@ -178,6 +193,8 @@ def validate(draft: dict, transcript: dict, duration: float) -> dict:
         issues.append("calendar / route 各最多 1 页")
     if kinds.count("screen") > 6:
         issues.append("screen 页最多 6 页，其余用 lines")
+    if kinds.count("lines") > 6:
+        issues.append("lines 页最多 6 页（全片要有 calendar/route/screen 换气）")
     if sum(1 for kind in kinds if kind in TEMPLATE_KINDS) > 3:
         issues.append("模板页（target/research/log/compare）合计不能超过 3 页")
 

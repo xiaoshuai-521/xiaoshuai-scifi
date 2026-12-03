@@ -189,6 +189,13 @@ SCAN% 都带深色底板，免得压在亮背景或光带上读不出）；`spin
 - **示例模板的落点**：`examples\plan_挑战日志_模板.json` 的 `scifi.assets` 指向
   `work_1117v2\assets`（与 v3 成片共用），首次运行会覆盖同名 `page_*.mp4` / `burst_*.mp4`；
   想隔离就改成自己的目录。图片路径按 plan 文件解析，换目录时记得一起改。
+- **自动成稿的页型约束**：`lines` ≤6 页，且全片至少各 1 次 `calendar`、`route`、2 次 `screen`
+  （校验会拒绝）；`screen` 必须带 `stats` 3 格；`code` 每行可写字符串或 `{"t","style"}`。
+- **OCR 专名会错**：转写里 `tagent`（agent）、`skil`（skill）、`映`（剪映）这类错字会直接进重绘字幕。
+  先用 `work_1129\transcript.v1.md` 校对、写 `corrections.json` 再 `--apply`，或直接改 plan 里
+  的 `shot_captions`；别指望 OCR 自己修。
+- **千问 planner 很慢**：每次 400–500s，校验失败重试更久；改文案优先手改 draft json 再
+  `plan_compile.py` 重编译，不要为了几个字重跑模型。
 
 ## 与 xiaoshuai-editor 的关系
 

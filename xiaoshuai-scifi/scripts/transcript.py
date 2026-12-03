@@ -52,9 +52,12 @@ def band_frames(source: Path, fps: float, band: tuple[int, int]):
     ffmpeg, _ = ffmpeg_exe()
     top, bottom = band
     height = bottom - top
+    # 先在原分辨率上裁字幕带再缩到 1080 宽：4K 片源直接缩到 1080 再裁会把字压成一半
+    top_ratio = top / 1920
+    height_ratio = height / 1920
     cmd = [
         ffmpeg, "-v", "error", "-nostdin", "-i", str(source),
-        "-vf", f"fps={fps},scale={W}:-2,crop={W}:{height}:0:{top}",
+        "-vf", f"fps={fps},crop=iw:ih*{height_ratio:.4f}:0:ih*{top_ratio:.4f},scale={W}:-2",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
     ]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
