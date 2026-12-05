@@ -168,6 +168,8 @@ SCAN% 都带深色底板，免得压在亮背景或光带上读不出）；`spin
 - `bright`（默认）：深蓝科幻、圆窗、资料页、角标、CTA，适合挑战日志 / 进展汇报。
 - `down`：冷灰蓝、几乎不露脸、无圆窗、无资料页、无扫描动效、无 CTA，适合私密、低落、坦白类内容。
   色板：底 `#0C1114`、面板 `#141B20`、主文字 `#DCE1E3`、次文字 `#8E99A0`、青绿 `#7C9AA2`、弱刻度 `#39474E`。
+  注意：这套「去掉所有元素、整屏压黑字卡」的 down 版已被用户否掉（2026-12-05），只保留作踩坑记录；
+  低落题材改用下节「低落日志版」（保留骨架、只降气质）。
 - 切换方式：计划里写 `"scifi": {"tone": "down"}`，`build_scifi.main()` 读计划后会立刻 `set_tone()`；
   不改代码默认值，`bright` 行为完全不变。
 
@@ -192,6 +194,29 @@ SCAN% 都带深色底板，免得压在亮背景或光带上读不出）；`spin
 不写这一项，字卡就只剩上半屏、底部透出原片烧录字幕（看起来像「特效没显示/双层字幕」）。
 `caption_top: 1.0` 时 `band == HEIGHT`，整帧铺满、不再叠字幕带；`shot_captions` 为真的计划
 （v9、12月3日）同样必须是 1.0。
+
+## 低落日志版（journal，2026-12-05 夜起）
+
+用户对「down = 去掉所有元素」不满意，明确要求：**保留 skill 骨架，只把气质压低**。低落、坦白、求建议
+这类内容走这个版式（仍然是 `"scifi": {"tone": "down"}`，但页面由 `scifi_journal.py` 画）：
+
+- 视觉：深蓝页边 `#101B26` + 灰白纸卡 `#DCE1DF` + 淡横线纸 + 左上角细刻度 + 页脚署名，右上角页码；
+  右下圆窗照常出现（信息页），标题墨色 `#202D34`、强调 `#37695E`，字幕仍是深色圆角条 + 白字。
+- 页面 kind：`quote`（引语，`title / note`）、`number`（`title / small / big / foot`，可选
+  `progress:{label,value,goal,fraction}` 画一条「目前进度」线）、`timeline`（`nodes[{head,sub}] / foot`）、
+  `diary`（`date / groups[{label,text}]`）。
+- 全屏图形：`bursts[]` 里 `kind:"readout"`（`kicker/title/rows[{label,value,note}]`，逐行点亮）与
+  `kind:"flip"`（`kicker/title/cards[{name,note}]`，三张卡片依次翻面）；`cta` 走 `scifi_journal.cta()`，
+  `tone=down` 时自动换成透明细线 + 一句话 + 底部渐暗。
+- 命令不变：`build_scifi.py plans\plan_12月5日_低落日志版.json --draft-root "D:\剪影\JianyingPro Drafts" --replace`，
+  样片示例见 `plans\plan_12月5日_低落日志版.json`（13 页 + 2 图形 + 4 角标 + CTA，95.27s）。
+- 三条硬规矩：
+  1. 图形帧返回前必须 `_opaque(base)` 压到 NAVY——PIL 4 元组 `fill` 会直接写 alpha，半透明字幕条/
+     淡入卡片会让原片烧录字幕透出来（成片像「字幕条里还有旧字幕」）。
+  2. 页码放右上角，别放纸面右下：圆窗圆心 (876,1280) 会盖住 y≈1384 的页码。
+  3. `caption` 用转写原句（只清 OCR 错字），不要写概括句；窗口按 cue 时间切，标题可以提炼。
+- 验收：抽 13 页 + 2 图形 + 首尾人像各一帧，看纸面亮度（Y′ 210–230）、圆窗人脸、字幕条无双层、
+  无半屏黑；再听一遍字幕与音频是否同句。
 
 ## 文案
 

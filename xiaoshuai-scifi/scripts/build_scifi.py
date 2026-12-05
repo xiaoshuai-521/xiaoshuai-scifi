@@ -29,6 +29,7 @@ for extra in (SKILL / "scripts", EDITOR):
 import scifi_common as common_scifi
 import scifi_hud as hud
 import scifi_bg
+import scifi_journal
 import scifi_pages as pages
 from scifi_common import FPS, load_plan, render_video
 
@@ -59,7 +60,11 @@ def render_pages(specs, assets: Path, source: Path):
     # 图鉴/路线页要把别的页面缩略图拼进去，必须等那些页面渲染完再画，否则读到上一版的旧图。
     ordered = ([s for s in specs if "preview_" not in json.dumps(s, ensure_ascii=False)]
                + [s for s in specs if "preview_" in json.dumps(s, ensure_ascii=False)])
+    # 页码按时间顺序排，给低落版纸面右下角的「03 / 14」用
+    number = {s["id"]: i + 1 for i, s in enumerate(sorted(specs, key=lambda s: float(s["start"])))}
     for spec in ordered:
+        spec.setdefault("_no", number.get(spec["id"]))
+        spec.setdefault("_total", len(specs))
         start, dur = float(spec["start"]), float(spec["dur"])
         target = assets / f"page_{spec['id']}.mp4"
         state = _readers(spec, assets)
@@ -86,7 +91,10 @@ def render_overlays(episode, chapters, cta_spec, assets: Path):
         hud.badge(episode, label).save(assets / name)
     cta_path = assets / "hud_cta.png"
     if cta_spec:
-        hud.cta(cta_spec).save(cta_path)
+        if common_scifi.TONE == "down":
+            scifi_journal.cta(cta_spec).save(cta_path)
+        else:
+            hud.cta(cta_spec).save(cta_path)
     print(f"badges {len(chapters)}" + (" + cta" if cta_spec else ""))
     return cta_path if cta_spec else None
 
@@ -100,6 +108,10 @@ def render_bursts(specs, assets: Path, source: Path, page_files):
             painter = lambda t, s=spec: hud.scan_frame(t, s)
         elif kind == "veil":
             painter = lambda t, s=spec: hud.veil_frame(t, s)
+        elif kind == "readout":
+            painter = lambda t, s=spec: scifi_journal.readout_frame(t, s)
+        elif kind == "flip":
+            painter = lambda t, s=spec: scifi_journal.flip_frame(t, s)
         elif kind == "spin":
             thumbs = [hud.page_thumb(assets / f"preview_{pid}.png", (200, 360))
                       for pid in spec["thumbs"]]

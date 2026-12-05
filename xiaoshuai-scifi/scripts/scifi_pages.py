@@ -1,4 +1,4 @@
-﻿"""资料页渲染：目标刻度页 / 公开研究页 / 学习日志页。
+"""资料页渲染：目标刻度页 / 公开研究页 / 学习日志页。
 
 每张页都是 1080x1920 整帧，圆窗由 shots.round_window 在预合成时烘进右下角，
 所以页里不要再画人像。页面内容全部来自 plan 的 scifi.pages 条目，换期只改 JSON。
@@ -242,6 +242,9 @@ def draw_page(spec: dict, t: float, assets: Path, state=None) -> Image.Image:
     elif kind in ("calendar", "proof", "route", "lines", "gallery"):
         import scifi_styles
         result = getattr(scifi_styles, f"draw_{kind}")(spec, t, assets)
+    elif kind in ("quote", "number", "timeline", "diary"):
+        import scifi_journal
+        result = scifi_journal.draw_page(spec, t)
     else:
         result = RENDERERS[kind](spec, t, assets)
     if spec.get("bg") and result.mode == "RGBA":
