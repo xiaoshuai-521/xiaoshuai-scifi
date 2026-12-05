@@ -92,10 +92,13 @@ def validate(draft: dict, transcript: dict, duration: float) -> dict:
     chapters = draft.get("chapters") or []
     pages = draft.get("pages") or []
 
-    if not 9 <= len(chapters) <= 13:
-        issues.append(f"chapters 需要 9–13 个，实际 {len(chapters)}")
-    if not 12 <= len(pages) <= 16:
-        issues.append(f"pages 需要 12–16 个，实际 {len(pages)}")
+    short = duration < 60
+    min_chapters, max_chapters = (7, 11) if short else (9, 13)
+    min_pages, max_pages = (9, 13) if short else (12, 16)
+    if not min_chapters <= len(chapters) <= max_chapters:
+        issues.append(f"chapters 需要 {min_chapters}–{max_chapters} 个，实际 {len(chapters)}")
+    if not min_pages <= len(pages) <= max_pages:
+        issues.append(f"pages 需要 {min_pages}–{max_pages} 个，实际 {len(pages)}")
 
     last_end = -1.0
     for index, page in enumerate(pages, 1):
@@ -109,8 +112,8 @@ def validate(draft: dict, transcript: dict, duration: float) -> dict:
         if not isinstance(start, (int, float)) or not isinstance(dur, (int, float)):
             issues.append(f"{where}: start/dur 必须是数字")
             continue
-        if not 2.0 <= dur <= 3.8:
-            issues.append(f"{where}: dur 需要 2.0–3.8 秒，实际 {dur}")
+        if not (1.2 if index == len(pages) else 2.0) <= dur <= 3.8:
+            issues.append(f"{where}: dur 需要 2.0–3.8 秒（最后一页可 1.2 秒起），实际 {dur}")
         if start < last_end - 0.05:
             issues.append(f"{where}: start={start} 与上一页结束 {last_end:.1f} 重叠")
         if start < -0.01 or start + dur > duration - 3.2:
@@ -149,8 +152,9 @@ def validate(draft: dict, transcript: dict, duration: float) -> dict:
                 elif len(normalize(str(text))) > 26:
                     issues.append(f"{where}: code 行「{text}」超 26 字符")
             stats = page.get("stats") or []
-            if len(stats) != 3:
-                issues.append(f"{where}: screen 需要 stats 3 格，实际 {len(stats)}")
+            # stats 是可选的：口播里没有真实数字时不写，绝不为了版式编数字
+            if stats and len(stats) != 3:
+                issues.append(f"{where}: screen 的 stats 要么不写，要么正好 3 格，实际 {len(stats)}")
             else:
                 for stat in stats:
                     if len(normalize(str(stat.get("value", "")))) > 8:
@@ -215,7 +219,8 @@ def validate(draft: dict, transcript: dict, duration: float) -> dict:
 
 
 def compile_plan(draft: dict, transcript: dict, duration: float, name: str,
-                 video: Path, episode: dict, cta: dict | None = None) -> dict:
+                 video: Path, episode: dict, cta: dict | None = None,
+                 assets_dir: str = "../work_1129/assets") -> dict:
     checked = validate(draft, transcript, duration)
     cues = {cue["cue_id"]: cue for cue in transcript["cues"]}
 
@@ -247,7 +252,7 @@ def compile_plan(draft: dict, transcript: dict, duration: float, name: str,
         "shot_captions": captions,
         "scifi": {
             "episode": episode,
-            "assets": "../",
+            "assets": assets_dir,
             "circle": dict(DEFAULT_CIRCLE),
             "chapters": [[round(float(item["at"]), 2), normalize(str(item["label"]))]
                          for item in checked["chapters"]],
@@ -272,6 +277,8 @@ def main() -> int:
     parser.add_argument("--transcript", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--name", required=True)
+    parser.add_argument("--assets", default="../work_1129/assets",
+                        help="页面渲染缓存目录（相对 plans/，如 ../work_1203/assets）")
     parser.add_argument("--video", type=Path, required=True)
     parser.add_argument("--day", default="")
     parser.add_argument("--ep", default="")
@@ -283,7 +290,8 @@ def main() -> int:
     duration = args.duration or audio_duration(args.video)
     episode = {"label": "挑战日志", "day": args.day or draft.get("day", ""),
                "ep": args.ep or draft.get("ep", "")}
-    plan, report = compile_plan(draft, transcript, duration, args.name, args.video, episode)
+    plan, report = compile_plan(draft, transcript, duration, args.name, args.video, episode,
+                                   assets_dir=args.assets)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=1))

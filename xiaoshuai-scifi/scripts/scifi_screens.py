@@ -118,6 +118,15 @@ def draw_screen(spec: dict, t: float, assets: Path) -> Image.Image:
         _kicker(draw, spec["kicker"])
     _title(draw, spec.get("title", ""), size=int(spec.get("title_size", 76)))
 
+    tags = spec.get("tags") or []
+    if tags:
+        size = 26
+        cursor = W - MARGIN
+        for label in reversed(tags[:3]):
+            width = int(draw.textlength(label, font=font(BOLD, size))) + 34
+            _chip(draw, (cursor - width, 198), label, size=size)
+            cursor -= width + 12
+
     top = int(spec.get("card_y", 350))
     rows = spec.get("rows")
     code = spec.get("code")

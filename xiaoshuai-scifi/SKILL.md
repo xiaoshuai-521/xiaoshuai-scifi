@@ -120,6 +120,17 @@ python skills\xiaoshuai-scifi\scripts\plan_compile.py plans\plan_v7.draft.json `
   「剪前 · 原片」「剪后 · skill 出稿」。注意：主时间线若不剪短，两段声音完全一样，这一页只证明
   画面对比；要听出停顿差异得先用 `audio.muted` 剪短主轨。
 
+### 证据页（`evidence`，v9+）
+
+真实截图（浏览器页面 / 仓库 / 发布页 / 产品界面）单独成一类页面，字段：
+
+- `layout`：`card`（白卡内嵌截图，默认，保留圆窗）/ `half`（截图铺满上半屏 + 下方 2 行说明 + 圆窗）/ `full`（截图整屏，自动 cutaway、不出圆窗）。
+- `src` + `crop`：截图路径（相对 assets）与取景框；`effect` 可选 `box`（定位框）/`detail`（全图后切细节）/`zoom`（缓慢推近）。
+- `tags`：最多 4 个青描边小胶囊，排在标题下 y336。
+- `note`：说明文字，`\n` 分行、最多 3 行（宽度上限 half 660 / full 940）；`source`：出处，放最底，超宽自动截断加「…」。
+- **清晰度**：直接截浏览器原生 2×（Playwright `viewport 1280×1600, dpr=2` → 2560×3200），按卡片比例裁 `full 1440×1726` / `half 1440×1073`，显示只缩到约 0.70×；不要再拿 800 宽的图放大到 936。
+- **校验**：`python scifi_qa.py plan.json --materials materials.json`——真实图页 ≥ max(3,⌈P/3⌉)、≥3 个来源、同源 ≤2 页且不相邻、可见面积 ≥264000px²、放大 ≤1.2×、字高 ≥36（full/half 放宽到 22）、静读 ≥1.5s；不通过直接拒绝计划。
+
 页面 `mode` 缺省 `pip`（铺满 + 右下圆窗），写 `cutaway` 则整页铺满、不出圆窗（大字卡、代码、终端、
 草稿箱这类不需要人的页）。整期可以完全不用 `shot_wipe`（硬切 + 同位置匹配切 + 页内逐点点亮），
 比每 2 秒一次横擦稳得多。
@@ -190,7 +201,13 @@ SCAN% 都带深色底板，免得压在亮背景或光带上读不出）；`spin
   `work_1117v2\assets`（与 v3 成片共用），首次运行会覆盖同名 `page_*.mp4` / `burst_*.mp4`；
   想隔离就改成自己的目录。图片路径按 plan 文件解析，换目录时记得一起改。
 - **自动成稿的页型约束**：`lines` ≤6 页，且全片至少各 1 次 `calendar`、`route`、2 次 `screen`
-  （校验会拒绝）；`screen` 必须带 `stats` 3 格；`code` 每行可写字符串或 `{"t","style"}`。
+  （校验会拒绝）；`stats` 是**可选**的（有真实数字才写，写了就必须正好 3 格，绝不为了版式编数字）；
+  `code` 每行可写字符串或 `{"t","style"}`。片长 <60 秒时章节/页数自动放宽到 7–11 / 9–13。
+- **`scifi.assets` 别写 `"../"`**：相对 plans 目录解析，会落到项目根（`page_p*.mp4`、`preview_p*.png`、
+  `hud_*.png` 一行行散在 `D:\xiaoshuai\剪辑\` 下）。用 `plan_compile.py --assets ../work_1203/assets`
+  给每期单独一个缓存目录。
+- **千问偶发卡死**：非流式请求偶尔不返回，`scifi_llm.ask` 现在是 300s × 4 次自动重发；
+  单次正常 30–200s，超时别以为计划写坏了，看重发日志即可。
 - **OCR 专名会错**：转写里 `tagent`（agent）、`skil`（skill）、`映`（剪映）这类错字会直接进重绘字幕。
   先用 `work_1129\transcript.v1.md` 校对、写 `corrections.json` 再 `--apply`，或直接改 plan 里
   的 `shot_captions`；别指望 OCR 自己修。
@@ -203,3 +220,5 @@ SCAN% 都带深色底板，免得压在亮背景或光带上读不出）；`spin
 最终交给 `skills/xiaoshuai-editor/scripts/build_draft.py`。因此 `shots.py` 必须支持
 `circle_x`、`circle_rim` 与 `plan["caption_style"]`，`build_draft.py` 必须支持
 `plan["overlays"]`（「叠加」轨）——这三处扩展随 v3 已合入 xiaoshuai-editor。
+- `evidence` 整页/半页的 `note`/`source` 必须停在 y≈1560 以上：重绘字幕在 y=1600，压到就被盖住。
+- 截图直接用原生 2× 图按卡片比例裁、显示只缩不放；`scifi_qa.py --materials` 里的 `file` 要写成相对 materials.json 的路径，换裁切后同步 sha256。

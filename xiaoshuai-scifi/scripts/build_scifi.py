@@ -1,4 +1,4 @@
-"""一条命令把「科幻挑战日志」计划变成剪映草稿。
+﻿"""一条命令把「科幻挑战日志」计划变成剪映草稿。
 
 用法：
     python build_scifi.py plans/plan_xxx.json [--replace] [--draft-root D:\\path]
@@ -28,6 +28,7 @@ for extra in (SKILL / "scripts", EDITOR):
 
 import scifi_common as common_scifi
 import scifi_hud as hud
+import scifi_bg
 import scifi_pages as pages
 from scifi_common import FPS, load_plan, render_video
 
@@ -235,6 +236,12 @@ def main():
     specs = scifi.get("pages") or []
     PAGES_CACHE.extend(specs)
     resolve_page_images(specs, plan_path.parent, assets)
+    backgrounds = scifi.get("backgrounds") or []
+    if backgrounds:
+        for spec in specs:
+            if not spec.get("bg"):
+                spec["bg"] = scifi_bg.variant_for(spec, scifi["chapters"], backgrounds)
+            spec.setdefault("bg_strength", 1.0)
 
     if args.skip_render:
         page_files = {s["id"]: assets / f"page_{s['id']}.mp4" for s in specs}

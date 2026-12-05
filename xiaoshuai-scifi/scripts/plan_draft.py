@@ -37,8 +37,8 @@ PROMPT = """你是「小帅 · 科幻挑战日志」的剪辑编剧。给你一�
 ## 硬规则（违反会被程序拒绝）
 1. 只能使用字幕里出现的信息。不许编造事实、数字、人名、日期、项目名；要写数字只能照抄字幕里出现的。
 2. 每个章节、每一页都必须用 `cue_ids` 引用它依据的句子（1–4 个 cue id）。
-3. `chapters` 写 9–13 个：`{{"at": 秒, "label": "≤10 字"}}`，时间取所引 cue 的 start_s，必须递增。
-4. `pages` 写 12–16 页，按时间顺序，每页：
+3. `chapters` 写 {min_chapters}–{max_chapters} 个：`{{"at": 秒, "label": "≤10 字"}}`，时间取所引 cue 的 start_s，必须递增。
+4. `pages` 写 {min_pages}–{max_pages} 页，按时间顺序，每页：
    `{{"kind": "...", "start": 秒, "dur": 2.0–3.8, "cue_ids": [...], ...页型字段}}`
    - start 取所引第一条 cue 的 start_s（可微调 ±0.3 避开上一页），页面之间不能重叠；
    - 第一页必须是 `target`，全片只能有 1 个 `target`；
@@ -54,7 +54,7 @@ PROMPT = """你是「小帅 · 科幻挑战日志」的剪辑编剧。给你一�
    - route: kicker≤8, title≤8, stops[正好 3 个 {{label≤6, value≤14}}], caption≤14
    - screen: kicker≤8, title≤8, rows[3–4 个 {{label≤6,value≤12}}] 或 code[3–6 项，
      字符串或 {{"t":"一行命令或输出","style":"cmd|out"}}，每行≤26 字符],
-     stats[正好 3 个 {{value≤8, label≤10}}]（这一页能站住的数字或步骤，只能照抄字幕里的事实）, caption≤14
+     stats 可选（口播里确有真实数字时才写，正好 3 个 {{value≤8, label≤10}}，不要为了版式编数字）, caption≤14
 6. 文案风格：第一人称、口语、短句；不要广告腔和抽象大词；title 尽量 4–7 字；每页 caption 是一句能念出来的话。
 7. 内容安排：target 交代「这是第几天、在做什么」；中间用 lines/calendar/route/screen 把口播里的进展、方法、数据讲清楚；
    不要为凑页数写空洞的页面；字幕里没提的东西不要写。
@@ -73,8 +73,11 @@ def render_prompt(transcript: dict, duration: float, date: str, day: str, ep: st
     for cue in transcript["cues"]:
         text = cue["text"].replace("\n", "")
         lines.append(f"{cue['cue_id']} {cue['start_s']:.1f}-{cue['end_s']:.1f} 「{text}」")
+    short = duration < 60
     return PROMPT.format(date=date, day=day, ep=ep, duration=duration,
-                         cta=duration - 3.4, transcript="\n".join(lines))
+                         cta=duration - 3.4, transcript="\n".join(lines),
+                         min_chapters=7 if short else 9, max_chapters=11 if short else 13,
+                         min_pages=9 if short else 12, max_pages=13 if short else 16)
 
 
 def main() -> int:
@@ -100,17 +103,22 @@ def main() -> int:
         brief = base if not problems else (
             base + "\n\n## 上一版被程序拒绝，问题如下（请全部修掉后重新输出完整 JSON）\n"
             + "\n".join(f"- {item}" for item in problems))
-        reply, usage = ask(brief, **({"model": args.model} if args.model else {}))
+        try:
+            reply, usage = ask(brief, **({"model": args.model} if args.model else {}))
+        except RuntimeError as error:
+            problems = [f"模型接口失败：{error}"]
+            print(f"  模型接口失败：{error}", flush=True)
+            continue
         (args.draft.with_suffix(f".attempt{attempt}.txt")).write_text(reply, encoding="utf-8")
         print(f"[第 {attempt} 次] {usage.get('input_tokens','?')} 入 / "
-              f"{usage.get('output_tokens','?')} 出，{len(reply)} 字")
+              f"{usage.get('output_tokens','?')} 出，{len(reply)} 字", flush=True)
         try:
             draft = extract_json(reply)
             draft.setdefault("day", args.day)
             draft.setdefault("ep", args.ep)
             plan, report = compile_plan(draft, transcript, duration, args.name,
                                         args.video, episode)
-        except (CompileError, ValueError) as error:
+        except (CompileError, ValueError, OSError) as error:
             problems = error.issues if isinstance(error, CompileError) else [str(error)]
             print(f"  未通过：{len(problems)} 条问题，例如 {problems[:3]}")
             continue

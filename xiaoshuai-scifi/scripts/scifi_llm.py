@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -39,8 +40,25 @@ def api_key() -> str:
 
 
 def ask(brief: str, model: str = DEFAULT_MODEL, max_tokens: int = 6000,
-        timeout: int = 600) -> tuple[str, dict]:
-    """发一条 user 消息，返回 (文本, usage)。"""
+        timeout: int = 300, attempts: int = 4) -> tuple[str, dict]:
+    """发一条 user 消息，返回 (文本, usage)。超时/网络错误自动重发。
+
+    非流式请求要等整段生成完才返回，服务端偶尔会卡住不响应（读超时）。
+    这里按「短超时 + 多次重发」处理，避免一次卡死把整轮计划生成拖没。
+    """
+    last: Exception | None = None
+    for index in range(1, attempts + 1):
+        try:
+            return _ask_once(brief, model, max_tokens, timeout)
+        except (TimeoutError, urllib.error.URLError) as error:
+            last = error
+            if index < attempts:
+                print(f"  [第 {index}/{attempts} 次请求失败] {type(error).__name__}: {error}，重发", flush=True)
+                time.sleep(3)
+    raise RuntimeError(f"模型接口连续 {attempts} 次超时/网络失败：{last}") from last
+
+
+def _ask_once(brief: str, model: str, max_tokens: int, timeout: int) -> tuple[str, dict]:
     body = {
         "model": model,
         "max_tokens": max_tokens,

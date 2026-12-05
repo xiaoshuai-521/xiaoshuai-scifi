@@ -1,4 +1,4 @@
-"""资料页渲染：目标刻度页 / 公开研究页 / 学习日志页。
+﻿"""资料页渲染：目标刻度页 / 公开研究页 / 学习日志页。
 
 每张页都是 1080x1920 整帧，圆窗由 shots.round_window 在预合成时烘进右下角，
 所以页里不要再画人像。页面内容全部来自 plan 的 scifi.pages 条目，换期只改 JSON。
@@ -15,6 +15,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 from scifi_common import COLORS, BOLD, REG, MONO, W, H, fade, font, rgb, text
+
+import scifi_bg
 
 BG = COLORS["bg"]
 TEXT = COLORS["text"]
@@ -79,7 +81,7 @@ def paste_card(base, spec, assets: Path):
 
 def draw_target(spec: dict, t: float) -> Image.Image:
     rel = t - spec["start"]
-    base = Image.new("RGBA", (W, H), rgb(BG))
+    base = scifi_bg.canvas(spec)
     draw = ImageDraw.Draw(base)
 
     kicker(draw, spec.get("kicker", "个人挑战目标"), int(255 * fade(rel, 0.05)))
@@ -135,7 +137,7 @@ def draw_target(spec: dict, t: float) -> Image.Image:
 
 def draw_research(spec: dict, t: float, assets: Path) -> Image.Image:
     rel = t - spec["start"]
-    base = Image.new("RGBA", (W, H), rgb(BG))
+    base = scifi_bg.canvas(spec)
     draw = ImageDraw.Draw(base)
 
     kicker(draw, spec.get("kicker", "公开研究背景"), int(255 * fade(rel, 0.05)))
@@ -167,7 +169,7 @@ def draw_research(spec: dict, t: float, assets: Path) -> Image.Image:
 
 def draw_log(spec: dict, t: float, assets: Path) -> Image.Image:
     rel = t - spec["start"]
-    base = Image.new("RGBA", (W, H), rgb(BG))
+    base = scifi_bg.canvas(spec)
     draw = ImageDraw.Draw(base)
 
     kicker(draw, spec.get("kicker", "挑战日志"), int(255 * fade(rel, 0.05)))
@@ -223,18 +225,27 @@ RENDERERS = {"target": draw_target, "research": draw_research, "log": draw_log}
 
 def draw_page(spec: dict, t: float, assets: Path, state=None) -> Image.Image:
     kind = spec.get("kind", "target")
-    if kind == "target":
+    if kind == "evidence":
+        import scifi_evidence
+        result = scifi_evidence.draw_evidence(spec, t, assets)
+    elif kind == "target":
         return draw_target(spec, t)
-    if kind == "compare":
+    elif kind == "compare":
         import scifi_screens
-        return scifi_screens.draw_compare(spec, t, assets, state)
-    if kind == "screen":
+        result = scifi_screens.draw_compare(spec, t, assets, state)
+    elif kind == "screen":
         import scifi_screens
-        return scifi_screens.draw_screen(spec, t, assets)
-    if kind == "listen":
+        result = scifi_screens.draw_screen(spec, t, assets)
+    elif kind == "listen":
         import scifi_styles
-        return scifi_styles.draw_listen(spec, t, assets, state)
-    if kind in ("calendar", "proof", "route", "lines", "gallery"):
+        result = scifi_styles.draw_listen(spec, t, assets, state)
+    elif kind in ("calendar", "proof", "route", "lines", "gallery"):
         import scifi_styles
-        return getattr(scifi_styles, f"draw_{kind}")(spec, t, assets)
-    return RENDERERS[kind](spec, t, assets)
+        result = getattr(scifi_styles, f"draw_{kind}")(spec, t, assets)
+    else:
+        result = RENDERERS[kind](spec, t, assets)
+    if spec.get("bg") and result.mode == "RGBA":
+        base = scifi_bg.paint(spec)
+        base.alpha_composite(result)
+        return base
+    return result
