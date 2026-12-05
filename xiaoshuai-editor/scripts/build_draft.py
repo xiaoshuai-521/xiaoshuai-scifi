@@ -40,12 +40,13 @@ def fade_in_out(seg, dur, scale_from):
     seg.add_keyframe(KeyframeProperty.uniform_scale, int(0.2 * SEC), 1.0)
 
 
-def add_overlay(script, track, png, start, dur, total_sec, scale_from=0.95):
+def add_overlay(script, track, png, start, dur, total_sec, scale_from=0.95, static=False):
     start = at(start, total_sec)
     if start + dur > total_sec:
         dur = total_sec - start
     seg = VideoSegment(VideoMaterial(png), Timerange(int(start * SEC), int(dur * SEC)))
-    fade_in_out(seg, dur, scale_from)
+    if not static:
+        fade_in_out(seg, dur, scale_from)
     script.add_segment(seg, track)
 
 
@@ -204,6 +205,14 @@ def assemble(script, plan, plan_dir, card_dir):
             names.append("展示字幕")
     for name in names + ["cards", "images", "sticker", "badge"]:
         script.append_track(TrackSpec(TrackType.video, name))
+    # 叠加轨：按需要另开（如整片调色轨要压在角标下面），「叠加」永远在最上层。
+    overlay_tracks = []
+    for ov in plan.get("overlays") or []:
+        tname = ov.get("track") or "叠加"
+        if tname != "叠加" and tname not in overlay_tracks:
+            overlay_tracks.append(tname)
+    for tname in overlay_tracks:
+        script.append_track(TrackSpec(TrackType.video, tname))
     if plan.get("overlays"):
         script.append_track(TrackSpec(TrackType.video, "叠加"))
 
@@ -244,8 +253,8 @@ def assemble(script, plan, plan_dir, card_dir):
         local = (Path(card_dir) / png.name).resolve()
         if local != png:
             shutil.copyfile(png, local)
-        add_overlay(script, "叠加", str(local), ov["start"], ov["dur"], total_sec,
-                    ov.get("scale_from", 1.0))
+        add_overlay(script, ov.get("track") or "叠加", str(local), ov["start"], ov["dur"], total_sec,
+                    ov.get("scale_from", 1.0), static=bool(ov.get("static")))
 
 
 

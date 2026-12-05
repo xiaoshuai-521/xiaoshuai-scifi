@@ -23,6 +23,44 @@ COLORS = {
     "card": "#F7F8F5",
 }
 
+# 色调（tone）：画面风格跟着内容走。bright = 挑战日志默认的青绿工程感；
+# down = 低落/倾诉题材用的低饱和冷灰，动作更慢、装饰更少。
+TONES = {
+    "bright": dict(COLORS),
+    "down": {
+        "bg": "#0C1114",
+        "panel": "#141B20",
+        "text": "#DCE1E3",
+        "sub": "#8E99A0",
+        "teal": "#7C9AA2",
+        "weak": "#39474E",
+        "card": "#E8EAE4",
+    },
+}
+TONE = "bright"
+
+_NAMES = {"BG": "bg", "TEXT": "text", "SUB": "sub", "TEAL": "teal",
+          "WEAK": "weak", "PANEL": "panel", "CARD": "card"}
+
+
+def set_tone(name: str) -> str:
+    """切换色板，并同步已经 import 的各页面模块里的同名常量。
+
+    各模块在 import 时把 COLORS 的键值抄成了模块常量（BG/TEXT/TEAL…），
+    所以只改 COLORS 不够，必须把这些常量一起刷新。
+    """
+    global TONE
+    TONE = name if name in TONES else "bright"
+    COLORS.update(TONES[TONE])
+    import sys
+    for module_name, module in list(sys.modules.items()):
+        if not module_name.startswith("scifi_") or module_name == "scifi_common":
+            continue
+        for attr, key in _NAMES.items():
+            if hasattr(module, attr):
+                setattr(module, attr, COLORS[key])
+    return TONE
+
 BOLD = "C:/Windows/Fonts/msyhbd.ttc"
 REG = "C:/Windows/Fonts/msyh.ttc"
 MONO = "C:/Windows/Fonts/consolab.ttf"

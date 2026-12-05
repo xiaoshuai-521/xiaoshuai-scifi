@@ -1,4 +1,4 @@
-﻿"""一条命令把「科幻挑战日志」计划变成剪映草稿。
+"""一条命令把「科幻挑战日志」计划变成剪映草稿。
 
 用法：
     python build_scifi.py plans/plan_xxx.json [--replace] [--draft-root D:\\path]
@@ -98,6 +98,8 @@ def render_bursts(specs, assets: Path, source: Path, page_files):
         name = f"burst_{spec.get('id', kind)}.mp4"
         if kind == "scan":
             painter = lambda t, s=spec: hud.scan_frame(t, s)
+        elif kind == "veil":
+            painter = lambda t, s=spec: hud.veil_frame(t, s)
         elif kind == "spin":
             thumbs = [hud.page_thumb(assets / f"preview_{pid}.png", (200, 360))
                       for pid in spec["thumbs"]]
@@ -225,6 +227,8 @@ def main():
     plan_path = args.plan.resolve()
     plan = load_plan(plan_path)
     scifi = plan.get("scifi") or {}
+    # 画面风格跟着内容走：tone 在渲染任何一页之前切换，页面模块的色板常量会一起刷新。
+    tone = common_scifi.set_tone(scifi.get("tone", "bright"))
     if not scifi.get("chapters"):
         raise SystemExit("计划缺少 scifi.chapters（[起始秒, 角标文字] 列表）")
 
@@ -232,6 +236,9 @@ def main():
     assets = (plan_path.parent / scifi.get("assets", "assets")).resolve()
     assets.mkdir(parents=True, exist_ok=True)
     source = (plan_path.parent / plan["video"]).resolve()
+    if scifi.get("grade"):
+        hud.mood_layer().save(assets / "grade_down.png")
+        print(f"tone {tone} / 情绪层 -> grade_down.png")
 
     specs = scifi.get("pages") or []
     PAGES_CACHE.extend(specs)

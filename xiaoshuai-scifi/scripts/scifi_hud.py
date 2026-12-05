@@ -10,7 +10,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
 
-from scifi_common import COLORS, BOLD, REG, MONO, W, H, bake, font, rgb, scrim
+import scifi_common
+from scifi_common import COLORS, BOLD, REG, MONO, W, H, bake, fade, font, rgb, scrim
 
 TEXT = COLORS["text"]
 SUB = COLORS["sub"]
@@ -19,9 +20,22 @@ WEAK = COLORS["weak"]
 
 
 def badge(episode: dict, label: str) -> Image.Image:
-    """左上角章节角标：栏目标签 + 章节词 + 天数/期号，带深色底板。"""
+    """左上角章节角标：栏目标签 + 章节词 + 天数/期号，带深色底板。
+
+    down 色调只留一根细竖线 + 小字，去掉底板和满格色块，避免打断低落情绪。
+    """
     layer, draw = scrim()
+    if scifi_common.TONE == "down":
+        draw.rectangle((64, 92, 68, 190), fill=rgb(TEAL, 190))
+        draw.text((96, 104), episode.get("label", "挑战日志"), font=font(REG, 32),
+                  fill=rgb(SUB), anchor="lm")
+        draw.text((96, 160), label, font=font(REG, 42), fill=rgb(TEXT), anchor="lm")
+        if episode.get("day"):
+            draw.text((96, 216), episode["day"], font=font(MONO, 28),
+                      fill=rgb(WEAK), anchor="lm")
+        return layer
     draw.rounded_rectangle((40, 44, 556, 272), radius=22, fill=(6, 12, 16, 132))
+
     draw.rectangle((64, 82, 72, 232), fill=rgb(TEAL))
     draw.text((96, 112), episode.get("label", "挑战日志"), font=font(BOLD, 48),
               fill=rgb(TEXT), anchor="lm")
@@ -59,6 +73,93 @@ def cta(spec: dict) -> Image.Image:
     if len(right) > 1:
         draw.text((540, 1838), right[1], font=font(REG, 30), fill=rgb(SUB), anchor="lm")
     return layer
+
+
+_CACHE: dict[str, Image.Image] = {}
+
+
+def _veil_gradient() -> Image.Image:
+    """整帧竖向渐变压暗：上轻、中稳、底部近乎盖住烧录字幕，让字卡成为主角。"""
+    key = "veil_grad"
+    if key not in _CACHE:
+        img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        for y in range(0, H, 4):
+            if y < 260:
+                alpha = 118
+            elif y < 1100:
+                alpha = 118 + int((y - 260) * 0.040)
+            else:
+                alpha = min(250, 152 + int((y - 1100) * 0.10))
+            draw.rectangle((0, y, W, y + 3), fill=(7, 10, 13, alpha))
+        _CACHE[key] = img
+    return _CACHE[key]
+
+
+def _grain(alpha: int) -> Image.Image:
+    key = f"grain{alpha}"
+    if key not in _CACHE:
+        import random
+        rnd = random.Random(20261205)
+        small = Image.new("L", (270, 480))
+        small.putdata([rnd.randint(0, 255) for _ in range(270 * 480)])
+        noise = small.resize((W, H), Image.Resampling.BILINEAR)
+        _CACHE[key] = Image.merge(
+            "RGBA", (noise, noise, noise, Image.new("L", (W, H), alpha)))
+    return _CACHE[key]
+
+
+def veil_frame(t: float, spec: dict) -> Image.Image:
+    """字卡（低频版）：把原片压暗后只写一两句话，不做窗、不扫光、不扇卡。
+
+    字幕区被压到几乎全黑，避免和烧录字幕叠字；文字慢入、轻微上移，节奏跟着语气走。
+    """
+    start = float(spec["start"])
+    rel = t - start
+    layer, draw = scrim()
+    layer.alpha_composite(_veil_gradient())
+    p_kick = fade(rel, 0.30, 0.75)
+    kick_y = int(spec.get("kicker_y", 706))
+    if p_kick and spec.get("kicker"):
+        draw.text((W // 2, kick_y), spec["kicker"], font=font(REG, 30),
+                  fill=rgb(SUB, int(255 * p_kick)), anchor="mm")
+    size = int(spec.get("size", 96))
+    text_y = int(spec.get("text_y", 838))
+    p_text = fade(rel, 0.50, 0.95)
+    lines = str(spec.get("text", "")).split("\n")
+    if p_text:
+        for index, line in enumerate(lines):
+            draw.text((W // 2, text_y + index * (size + 22) + int(14 * (1 - p_text))),
+                      line, font=font(BOLD, size),
+                      fill=rgb(TEXT, int(255 * p_text)), anchor="ma")
+    p_sub = fade(rel, 1.15, 0.95)
+    sub_y = text_y + len(lines) * (size + 22) + 46
+    for index, line in enumerate(str(spec.get("sub", "")).split("\n")):
+        if line and p_sub:
+            draw.text((W // 2, sub_y + index * 58), line, font=font(REG, 38),
+                      fill=rgb(SUB, int(255 * p_sub)), anchor="ma")
+    p_mark = fade(rel, 1.4, 0.6)
+    if p_mark and spec.get("mark"):
+        draw.text((1016, 1330), spec["mark"], font=font(MONO, 26),
+                  fill=rgb(WEAK, int(255 * p_mark)), anchor="rm")
+    layer.alpha_composite(_grain(9))
+    return layer
+
+
+def mood_layer() -> Image.Image:
+    """整片情绪层：冷调 + 暗角 + 细颗粒，作为「叠加」轨的一张静态 PNG。"""
+    key = "mood_down"
+    if key not in _CACHE:
+        layer = Image.new("RGBA", (W, H), (11, 17, 22, 24))
+        mask = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(mask).ellipse((-380, -300, W + 380, H + 300), fill=255)
+        mask = mask.filter(ImageFilter.GaussianBlur(190))
+        dark = Image.new("RGBA", (W, H), (4, 7, 10, 0))
+        dark.putalpha(mask.point(lambda value: int((255 - value) * 0.36)))
+        layer = Image.alpha_composite(layer, dark)
+        layer = Image.alpha_composite(layer, _grain(7))
+        _CACHE[key] = layer
+    return _CACHE[key]
 
 
 def scan_frame(t: float, spec: dict) -> Image.Image:
